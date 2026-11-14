@@ -6,6 +6,7 @@ def minecraftVersion = stonecutter.current.version
 def obfuscatedMc = stonecutter.eval(minecraftVersion, "<26.1")
 
 def modId = stonecutter.properties.get("mod_id")
+def modName = stonecutter.properties.get("mod_name")
 def branchType = ext.has("loader") ? loader : "common"
 
 // External
@@ -18,7 +19,7 @@ apply plugin: obfuscatedMc ? "dev.architectury.loom" : "dev.architectury.loom-no
 group = "${stonecutter.properties.get("mod_group")}.${modId}.${branchType}"
 version = "${stonecutter.properties.get("mod_version")}+mc${minecraftVersion}-${branchType}"
 
-base.archivesName = modId
+base.archivesName = modName
 java.toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
 tasks.withType(JavaCompile).configureEach {
     options.encoding = "UTF-8"
