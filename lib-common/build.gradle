@@ -1,0 +1,27 @@
+// [Build script of every ":lib-common:<mc>" subproject]
+apply from: rootProject.file("gradle/minecraft.gradle")
+
+// ---JUnit
+dependencies {
+    testImplementation platform("org.junit:junit-bom:${stonecutter.properties.get("junit_version")}")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+tasks.named("test") {
+    useJUnitPlatform()
+}
+
+// No need to remap common; Its sources remap by mod-loader instead
+if (obfuscatedMc) {
+    tasks.named("remapJar") { enabled = false }
+}
+
+
+configurations {
+    commonJava { canBeConsumed = true; canBeResolved = false }
+}
+afterEvaluate {
+    sourceSets.main.java.srcDirs.each { dir ->
+        artifacts.add("commonJava", dir) { builtBy tasks.named("stonecutterGenerate") }
+    }
+}

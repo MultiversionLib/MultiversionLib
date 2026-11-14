@@ -1,0 +1,67 @@
+# ---- Library ------------------------------------------------------------------------------------
+mod_id = "multiversionlib"
+mod_name = "MultiversionLib"
+mod_group = "me.phoenixra"
+mod_version = "0.1.0"
+mod_authors = "PhoenixRa"
+mod_description = "API for cross-version mods development"
+mod_license = "MPL-2.0"
+
+# ---- Dependencies -------------------------------------------------------------------------------
+junit_version = "5.13.4"
+fabric_loader_version = "0.16.14"
+fabric_loader_version_range = ">=0.14.14"
+
+# ---- Targets ------------------------------------------------------------------------------------
+[targets]
+"1.20.1" = ["fabric", "forge"]
+"1.21.1" = ["fabric", "forge", "neoforge"]
+"1.21.11" = ["fabric", "forge", "neoforge"]
+"26.3" = ["fabric", "forge", "neoforge"]
+
+# ---- Versions -----------------------------------------------------------------------------------
+["1.20.1"]
+java_version = 17
+minecraft_version_range_fabric = ">=1.20 <1.20.2"
+minecraft_version_range_forgelike = "[1.20,1.20.1]"
+pack_format = 15
+forge_version = "47.4.0"
+forge_version_range = "[47,)"
+
+["1.21.1"]
+java_version = 21
+minecraft_version_range_fabric = ">=1.21 <1.21.2"
+minecraft_version_range_forgelike = "[1.21,1.21.1]"
+pack_format = 34
+forge_version = "52.1.16"
+forge_version_range = "[52,)"
+neoforge_version = "21.1.250"
+neoforge_version_range = "[21.1,)"
+
+["1.21.11"]
+java_version = 21
+fabric_loader_version = "0.17.3"
+fabric_loader_version_range = ">=0.17.3"
+minecraft_version_range_fabric = ">=1.21.11 <1.21.12"
+minecraft_version_range_forgelike = "[1.21.11]"
+pack_format = 75
+data_pack_format = 94
+forge_version = "61.1.5"
+forge_version_range = "[61,)"
+neoforge_version = "21.11.45"
+neoforge_version_range = "[21.11,)"
+
+["26.3"]
+java_version = 25
+fabric_loader_version = "0.19.5"
+fabric_loader_version_range = ">=0.19.5"
+minecraft_version_range_fabric = ">=26.3 <26.4"
+minecraft_version_range_forgelike = "[26.3]"
+pack_format = 97
+data_pack_format = 121
+forge_version = "66.0.8"
+forge_version_range = "[66,)"
+neoforge_version = "26.3.0.39-beta"
+neoforge_version_range = "[26.3.0.1-beta,)"
+# Dev runtime: Forge's early display needs lwjgl-tinyfd, which Minecraft 26.3 no longer ships
+lwjgl_version = "3.4.3"

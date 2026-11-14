@@ -1,0 +1,58 @@
+// [Applied by mod-loader branches]
+
+// ---- Common ---------------------------------------------
+ext["loom.platform"] = loader
+apply from: rootProject.file("gradle/minecraft.gradle")
+
+def commonPath = ":lib-common:${minecraft_version}"
+configurations {
+    commonJava { canBeConsumed = false; canBeResolved = true }
+}
+dependencies {
+    commonJava project(path: commonPath, configuration: "commonJava")
+}
+tasks.named("compileJava") {
+    source configurations.commonJava
+}
+
+// ---- Mod-Loader metadata ---------------------------------------------
+def metadata
+        = ["mod_id", "mod_name",
+           "mod_version", "mod_authors",
+           "mod_description", "mod_license",
+           "java_version",
+           "fabric_loader_version_range",
+           "forge_version_range",
+           "minecraft_version_range_fabric", "minecraft_version_range_forgelike"
+].collectEntries { [(it): stonecutter.properties.get(it)] }
+if(stonecutter.eval(minecraft_version, ">1.20.1")) {
+    metadata["neoforge_version_range"] = stonecutter.properties.get("neoforge_version_range")
+}
+
+// Pack format (Data+Resource packs from 1.21.9)
+def packFormats = [pack_format: stonecutter.properties.get("pack_format")]
+if (stonecutter.eval(minecraft_version, ">=1.21.9")) {
+    def dataPackFormat = stonecutter.properties.get("data_pack_format")
+    packFormats += [supported_formats: "[64, ${dataPackFormat}]", min_format: 64, max_format: dataPackFormat]
+}
+metadata.pack_format_fields = packFormats.collect { field, value -> "\"${field}\": ${value}" }.join(",\n    ")
+
+// Process metadata
+tasks.named("processResources") {
+    inputs.properties(metadata)
+    filesMatching(["fabric.mod.json", "META-INF/*.toml", "pack.mcmeta"]) {
+        expand(metadata)
+    }
+}
+
+// ---- Dev runs ---------------------------------------------
+loom {
+    mods {
+        create(metadata.mod_id) { sourceSet sourceSets.main }
+    }
+    runs.configureEach {
+        // IDE run configurations for the active version only
+        ideConfigGenerated stonecutter.current.active
+        runDir "../../../run/${loader}/${minecraft_version}/${name}"
+    }
+}

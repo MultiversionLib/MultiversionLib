@@ -1,0 +1,10 @@
+// [Build script of every ":lib-neoforge:<mc>" subproject]
+ext.loader = "neoforge"
+apply from: rootProject.file("gradle/loader.gradle")
+
+repositories {
+    maven { name = "NeoForge"; url = "https://maven.neoforged.net/releases/" }
+}
+dependencies {
+    neoForge "net.neoforged:neoforge:${stonecutter.properties.get("neoforge_version")}"
+}

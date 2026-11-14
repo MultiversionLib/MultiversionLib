@@ -1,0 +1,33 @@
+plugins {
+    // Save loom to be applied in branches
+    id "dev.architectury.loom" version "1.17.493" apply false
+}
+
+// The version the sources are written for.
+// Switch with `gradlew "Set active project to <version>"`, go back with `gradlew "Reset active project"`.
+stonecutter.active "26.3" /* [SC] DO NOT EDIT */
+
+def modId = stonecutter.properties.get("mod_id")
+stonecutter.parameters {
+    swaps.put("mod_id", "public static final String MOD_ID = \"${modId}\";")
+
+    //replacements for names. Candidate for rework on step 2
+    replacements.regex(eval(current.version, "<1.21.11")) {
+        replace("\\bIdentifier\\b", "ResourceLocation", "\\bResourceLocation\\b", "Identifier")
+    }
+}
+
+// ----Build version tasks----
+def projectsByVersion = stonecutter.tree.getNodes().groupBy { it.metadata.version }
+projectsByVersion.each { version, nodes ->
+    tasks.register("${version}") {
+        group = "build version"
+        description = "Builds Minecraft ${version} for every mod-loader"
+        dependsOn nodes.collect { "${it.project.path}:build" }
+    }
+}
+tasks.register("buildAll") {
+    group = "build version"
+    description = "Builds every Minecraft version"
+    dependsOn projectsByVersion.keySet().collect { "${it}" }
+}

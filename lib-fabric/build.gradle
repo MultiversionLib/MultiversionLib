@@ -1,0 +1,9 @@
+// [Build script of every ":lib-fabric:<mc>" subproject]
+ext.loader = "fabric"
+apply from: rootProject.file("gradle/loader.gradle")
+
+// Dev Runtime
+dependencies {
+    add(obfuscatedMc ? "modLocalRuntime" : "localRuntime",
+            "net.fabricmc:fabric-loader:${stonecutter.properties.get("fabric_loader_version")}")
+}

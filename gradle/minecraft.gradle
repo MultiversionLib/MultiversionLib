@@ -1,0 +1,39 @@
+// [Applied by loader.gradle and common branches]
+
+// ---- Identity ---------------------------------------------
+int javaVersion = stonecutter.properties.getAs("java_version", Integer);
+def minecraftVersion = stonecutter.current.version
+def obfuscatedMc = stonecutter.eval(minecraftVersion, "<26.1")
+
+def modId = stonecutter.properties.get("mod_id")
+def branchType = ext.has("loader") ? loader : "common"
+
+// External
+ext.minecraft_version = minecraftVersion
+ext.obfuscatedMc = obfuscatedMc
+
+// ---- Setup ---------------------------------------------
+apply plugin: obfuscatedMc ? "dev.architectury.loom" : "dev.architectury.loom-no-remap"
+
+group = "${stonecutter.properties.get("mod_group")}.${modId}.${branchType}"
+version = "${stonecutter.properties.get("mod_version")}+mc${minecraftVersion}-${branchType}"
+
+base.archivesName = modId
+java.toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+}
+
+
+repositories {
+    mavenCentral()
+}
+loom {
+    silentMojangMappingsLicense()
+}
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
+    if (obfuscatedMc) {
+        mappings loom.officialMojangMappings()
+    }
+}
