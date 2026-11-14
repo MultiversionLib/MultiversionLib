@@ -10,6 +10,8 @@ configurations {
 }
 dependencies {
     commonJava project(path: commonPath, configuration: "commonJava")
+    // For IntelliJ
+    compileOnly project(commonPath)
 }
 tasks.named("compileJava") {
     source configurations.commonJava
