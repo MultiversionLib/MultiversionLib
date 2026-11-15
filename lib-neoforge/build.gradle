@@ -8,3 +8,25 @@ repositories {
 dependencies {
     neoForge "net.neoforged:neoforge:${stonecutter.properties.get("neoforge_version")}"
 }
+
+
+tasks.named("processResources") {
+    if (stonecutter.eval(minecraft_version, "<1.20.5")) {
+        filesMatching("META-INF/neoforge.mods.toml") { name = "mods.toml" }
+    }
+    if (stonecutter.eval(minecraft_version, "<1.20.3")) {
+        filesMatching("META-INF/neoforge.mods.toml") {
+            filter { String line -> line.replace('type = "required"', "mandatory = true") }
+        }
+    }
+    if (stonecutter.eval(minecraft_version, "<1.20.4")) {
+        from(packMcmeta)
+    }
+    from(processAccessWidener)
+}
+
+loom {
+    neoForge {
+        convertAccessWideners(modJar, accessWidenerFile.name)
+    }
+}

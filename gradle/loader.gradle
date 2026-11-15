@@ -31,19 +31,26 @@ if(stonecutter.eval(minecraft_version, ">1.20.1")) {
     metadata["neoforge_version_range"] = stonecutter.properties.get("neoforge_version_range")
 }
 
-// Pack format (Data+Resource packs from 1.21.9)
-def packFormats = [pack_format: stonecutter.properties.get("pack_format")]
-if (stonecutter.eval(minecraft_version, ">=1.21.9")) {
-    def dataPackFormat = stonecutter.properties.get("data_pack_format")
-    packFormats += [supported_formats: "[64, ${dataPackFormat}]", min_format: 64, max_format: dataPackFormat]
-}
-metadata.pack_format_fields = packFormats.collect { field, value -> "\"${field}\": ${value}" }.join(",\n    ")
-
 // Process metadata
 tasks.named("processResources") {
     inputs.properties(metadata)
-    filesMatching(["fabric.mod.json", "META-INF/*.toml", "pack.mcmeta"]) {
+    filesMatching(["fabric.mod.json", "META-INF/*.toml"]) {
         expand(metadata)
+    }
+}
+
+// ---- pack.mcmeta ---------------------------------------------
+def pack = [description: metadata.mod_description, pack_format: stonecutter.properties.getAs("pack_format", Integer)]
+if (stonecutter.eval(minecraft_version, ">=1.21.9")) {
+    int dataPackFormat = stonecutter.properties.getAs("data_pack_format", Integer)
+    pack += [supported_formats: [64, dataPackFormat], min_format: 64, max_format: dataPackFormat]
+}
+ext.packMcmeta = tasks.register("generatePackMcmeta") {
+    def output = layout.buildDirectory.file("generated/pack/pack.mcmeta")
+    inputs.property("pack", pack)
+    outputs.file(output)
+    doLast {
+        output.get().asFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([pack: pack]))
     }
 }
 
@@ -60,10 +67,13 @@ loom {
 }
 
 // ---- Collected jar ---------------------------------------------
+ext.modJar = tasks.named(obfuscatedMc ? "remapJar" : "jar")
+modJar.configure { dependsOn processAccessWidener }
+
 def collectJar = tasks.register("collectJar", Copy) {
     group = "build"
     description = "Copies the ${loader} ${minecraft_version} mod jar into <root>/build/libs"
-    from(tasks.named(obfuscatedMc ? "remapJar" : "jar").flatMap { it.archiveFile })
+    from(modJar.flatMap { it.archiveFile })
     into(rootProject.layout.buildDirectory.dir("libs"))
 
     def currentJars = "${base.archivesName.get()}-${stonecutter.properties.get("mod_version")}+*.jar"

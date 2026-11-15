@@ -9,6 +9,18 @@ dependencies {
     forge "net.minecraftforge:forge:${minecraft_version}-${stonecutter.properties.get("forge_version")}"
 }
 
+tasks.named("processResources") {
+    // Forge stops at a "Warning while loading mods" screen when a mod has no pack.mcmeta
+    from(packMcmeta)
+    from(processAccessWidener)
+}
+// Forge reads access transformers: the jar's access widener becomes META-INF/accesstransformer.cfg
+loom {
+    forge {
+        convertAccessWideners(modJar, accessWidenerFile.name)
+    }
+}
+
 // Dev Runtime
 if (stonecutter.eval(minecraft_version, ">=26.3")) {
     dependencies {
