@@ -1,4 +1,6 @@
 // [Build script of every ":lib-forge:<mc>" subproject]
+import me.phoenixra.multiversion.gradle.GeneratePackMcmeta
+
 ext.loader = "forge"
 apply from: rootProject.file("gradle/loader.gradle")
 
@@ -9,8 +11,11 @@ dependencies {
     forge "net.minecraftforge:forge:${minecraft_version}-${stonecutter.properties.get("forge_version")}"
 }
 
+def packMcmeta = tasks.register("generatePackMcmeta", GeneratePackMcmeta) {
+    minecraftVersion = minecraft_version
+    packDescription = stonecutter.properties.get("mod_description")
+}
 tasks.named("processResources") {
-    // Forge stops at a "Warning while loading mods" screen when a mod has no pack.mcmeta
     from(packMcmeta)
     from(processAccessWidener)
 }

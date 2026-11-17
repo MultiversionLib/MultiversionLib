@@ -3,7 +3,8 @@
 // ---- Identity ---------------------------------------------
 int javaVersion = stonecutter.properties.getAs("java_version", Integer);
 def minecraftVersion = stonecutter.current.version
-def obfuscatedMc = stonecutter.eval(minecraftVersion, "<26.1")
+apply plugin: "me.phoenixra.multiversion"
+def obfuscatedMc = multiversion.minecraft(minecraftVersion).obfuscated
 
 def modId = stonecutter.properties.get("mod_id")
 def modName = stonecutter.properties.get("mod_name")

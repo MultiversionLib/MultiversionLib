@@ -1,0 +1,20 @@
+plugins {
+    id "java-gradle-plugin"
+}
+
+group = "me.phoenixra.multiversion"
+version = "0.2.0"
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+}
+
+gradlePlugin {
+    plugins {
+        multiversion {
+            id = "me.phoenixra.multiversion"
+            implementationClass = "me.phoenixra.multiversion.gradle.MultiversionPlugin"
+        }
+    }
+}

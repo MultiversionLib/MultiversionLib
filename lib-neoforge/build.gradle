@@ -1,4 +1,6 @@
 // [Build script of every ":lib-neoforge:<mc>" subproject]
+import me.phoenixra.multiversion.gradle.GeneratePackMcmeta
+
 ext.loader = "neoforge"
 apply from: rootProject.file("gradle/loader.gradle")
 
@@ -19,10 +21,14 @@ tasks.named("processResources") {
             filter { String line -> line.replace('type = "required"', "mandatory = true") }
         }
     }
-    if (stonecutter.eval(minecraft_version, "<1.20.4")) {
-        from(packMcmeta)
-    }
     from(processAccessWidener)
+}
+if (stonecutter.eval(minecraft_version, "<1.20.4")) {
+    def packMcmeta = tasks.register("generatePackMcmeta", GeneratePackMcmeta) {
+        minecraftVersion = minecraft_version
+        packDescription = stonecutter.properties.get("mod_description")
+    }
+    tasks.named("processResources") { from(packMcmeta) }
 }
 
 loom {

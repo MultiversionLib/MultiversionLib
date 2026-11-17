@@ -39,21 +39,6 @@ tasks.named("processResources") {
     }
 }
 
-// ---- pack.mcmeta ---------------------------------------------
-def pack = [description: metadata.mod_description, pack_format: stonecutter.properties.getAs("pack_format", Integer)]
-if (stonecutter.eval(minecraft_version, ">=1.21.9")) {
-    int dataPackFormat = stonecutter.properties.getAs("data_pack_format", Integer)
-    pack += [supported_formats: [64, dataPackFormat], min_format: 64, max_format: dataPackFormat]
-}
-ext.packMcmeta = tasks.register("generatePackMcmeta") {
-    def output = layout.buildDirectory.file("generated/pack/pack.mcmeta")
-    inputs.property("pack", pack)
-    outputs.file(output)
-    doLast {
-        output.get().asFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([pack: pack]))
-    }
-}
-
 // ---- Dev runs ---------------------------------------------
 loom {
     mods {

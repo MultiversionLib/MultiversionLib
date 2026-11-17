@@ -1,6 +1,7 @@
 plugins {
     // Save loom to be applied in branches
     id "dev.architectury.loom" version "1.17.493" apply false
+    id "me.phoenixra.multiversion"
 }
 
 // The version the sources are written for.
@@ -26,8 +27,8 @@ stonecutter.parameters {
     replacements.regex(eval(current.version, "<1.21.2"), "client_input") {
         replace("\\bClientInput\\b", "Input", "(?<!entity\\.player\\.)\\bInput\\b", "ClientInput")
     }
-    // The access widener is written for 26.1+, where Minecraft isn't obfuscated; before, Loom reads Mojang's names as "named"
-    replacements.string(eval(current.version, "<26.1")) {
+    // The access widener is written for 26.1+; while Minecraft is obfuscated, Loom reads Mojang's names as "named"
+    replacements.string(multiversion.minecraft(current.version).obfuscated) {
         replace("accessWidener\tv1\tofficial", "accessWidener\tv1\tnamed")
     }
 }
