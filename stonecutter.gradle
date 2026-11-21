@@ -8,28 +8,18 @@ plugins {
 // Switch with `gradlew "Set active project to <version>"`, go back with `gradlew "Reset active project"`.
 stonecutter.active "26.3" /* [SC] DO NOT EDIT */
 
+multiversion {
+    stonecutterTools.renames { }
+}
+
 def modId = stonecutter.properties.get("mod_id")
 stonecutter.parameters {
     swaps.put("mod_id", "public static final String MOD_ID = \"${modId}\";")
 
-    // --- Replacements for names. Candidate for rework on step 2
-    replacements.regex(eval(current.version, "<1.21.11")) {
-        replace("\\bIdentifier\\b", "ResourceLocation", "\\bResourceLocation\\b", "Identifier")
-    }
-    replacements.regex(eval(current.version, "<1.21.2")) {
-        replace("\\bItemUseAnimation\\b", "UseAnim", "\\bUseAnim\\b", "ItemUseAnimation")
-    }
-    replacements.regex(eval(current.version, "<26.1")) {
-        replace("\\bGuiGraphicsExtractor\\b", "GuiGraphics", "\\bGuiGraphics\\b", "GuiGraphicsExtractor")
-    }
     // Only in files that start with "//~ client_input": 1.21.2 also added a record named Input, which those files
     // always write in full (net.minecraft.world.entity.player.Input), so the way back skips it.
     replacements.regex(eval(current.version, "<1.21.2"), "client_input") {
         replace("\\bClientInput\\b", "Input", "(?<!entity\\.player\\.)\\bInput\\b", "ClientInput")
-    }
-    // The access widener is written for 26.1+; while Minecraft is obfuscated, Loom reads Mojang's names as "named"
-    replacements.string(multiversion.minecraft(current.version).obfuscated) {
-        replace("accessWidener\tv1\tofficial", "accessWidener\tv1\tnamed")
     }
 }
 

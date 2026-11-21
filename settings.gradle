@@ -25,12 +25,12 @@ stonecutter {
 
     create(rootProject) {
         // Common
-        branch("lib-common") { versions(targets.keySet() as String[]) }
+        branch("mod-common") { versions(targets.keySet() as String[]) }
 
         // Mod-loaders
-        branch("lib-fabric") { versions(versionsFor("fabric")) }
-        branch("lib-forge") { versions(versionsFor("forge")) }
-        branch("lib-neoforge") { versions(versionsFor("neoforge")) }
+        branch("mod-fabric") { versions(versionsFor("fabric")) }
+        branch("mod-forge") { versions(versionsFor("forge")) }
+        branch("mod-neoforge") { versions(versionsFor("neoforge")) }
 
         // The version used for commits
         vcsVersion = "26.3"

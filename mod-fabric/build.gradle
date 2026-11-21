@@ -1,0 +1,16 @@
+// [Build script of every ":mod-fabric:<mc>" subproject]
+ext.loader = "fabric"
+apply from: rootProject.file("gradle/loader.gradle")
+
+
+loom {
+    injectAccessWidener(modJar)
+}
+
+dependencies {
+    // For the @Environment warnings
+    def fabricLoader = "net.fabricmc:fabric-loader:${stonecutter.properties.get("fabric_loader_version")}"
+    compileOnly fabricLoader
+    // Dev Runtime
+    add(obfuscatedMc ? "modLocalRuntime" : "localRuntime", fabricLoader)
+}

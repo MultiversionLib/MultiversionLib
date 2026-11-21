@@ -4,7 +4,8 @@
 int javaVersion = stonecutter.properties.getAs("java_version", Integer);
 def minecraftVersion = stonecutter.current.version
 apply plugin: "me.phoenixra.multiversion"
-def obfuscatedMc = multiversion.minecraft(minecraftVersion).obfuscated
+multiversion.minecraftVersion = minecraftVersion
+def obfuscatedMc = multiversion.minecraftInfo.obfuscated
 
 def modId = stonecutter.properties.get("mod_id")
 def modName = stonecutter.properties.get("mod_name")
@@ -28,7 +29,7 @@ tasks.withType(JavaCompile).configureEach {
 
 
 // ---- Access widener
-def accessWidenerSource = rootProject.file("lib-common/src/main/resources/${modId}.accesswidener")
+def accessWidenerSource = rootProject.file("mod-common/src/main/resources/${modId}.accesswidener")
 def accessWidenerCopy = "build/${modId}.accesswidener"
 ext.accessWidenerFile = stonecutter.process(accessWidenerSource, accessWidenerCopy)
 ext.processAccessWidener = tasks.register("processAccessWidener") {

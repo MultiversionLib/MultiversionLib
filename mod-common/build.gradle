@@ -1,0 +1,36 @@
+// [Build script of every ":mod-common:<mc>" subproject]
+apply from: rootProject.file("gradle/minecraft.gradle")
+
+// To get rid of warnings with @Environment annotation sources missing
+dependencies {
+    def fabricLoader = "net.fabricmc:fabric-loader:${stonecutter.properties.get("fabric_loader_version")}"
+    compileOnly fabricLoader
+    testCompileOnly fabricLoader
+}
+
+// ---JUnit
+dependencies {
+    testImplementation platform("org.junit:junit-bom:${stonecutter.properties.get("junit_version")}")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+tasks.named("test") {
+    useJUnitPlatform()
+    workingDir = layout.buildDirectory.dir("test-run").get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+
+// No need to remap common; Its sources remap by mod-loader instead
+if (obfuscatedMc) {
+    tasks.named("remapJar") { enabled = false }
+}
+
+
+configurations {
+    commonJava { canBeConsumed = true; canBeResolved = false }
+}
+afterEvaluate {
+    sourceSets.main.java.srcDirs.each { dir ->
+        artifacts.add("commonJava", dir) { builtBy tasks.named("stonecutterGenerate") }
+    }
+}

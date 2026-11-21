@@ -4,7 +4,7 @@
 ext["loom.platform"] = loader
 apply from: rootProject.file("gradle/minecraft.gradle")
 
-def commonPath = ":lib-common:${minecraft_version}"
+def commonPath = ":mod-common:${minecraft_version}"
 configurations {
     commonJava { canBeConsumed = false; canBeResolved = true }
 }

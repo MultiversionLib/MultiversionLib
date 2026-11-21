@@ -1,0 +1,33 @@
+// [Build script of every ":mod-forge:<mc>" subproject]
+
+ext.loader = "forge"
+apply from: rootProject.file("gradle/loader.gradle")
+
+repositories {
+    maven { name = "Forge"; url = "https://maven.minecraftforge.net/" }
+}
+dependencies {
+    forge "net.minecraftforge:forge:${minecraft_version}-${stonecutter.properties.get("forge_version")}"
+}
+
+multiversion {
+    modLoaderTools.packMcmeta {
+        description = stonecutter.properties.get("mod_description")
+    }
+}
+tasks.named("processResources") {
+    from(processAccessWidener)
+}
+// Forge reads access transformers: the jar's access widener becomes META-INF/accesstransformer.cfg
+loom {
+    forge {
+        convertAccessWideners(modJar, accessWidenerFile.name)
+    }
+}
+
+// Dev Runtime
+if (stonecutter.eval(minecraft_version, ">=26.3")) {
+    dependencies {
+        minecraftClientRuntimeLibraries "org.lwjgl:lwjgl-tinyfd:${stonecutter.properties.get("lwjgl_version")}"
+    }
+}
