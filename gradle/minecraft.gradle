@@ -1,14 +1,14 @@
 // [Applied by loader.gradle and common branches]
 
 // ---- Identity ---------------------------------------------
-int javaVersion = stonecutter.properties.getAs("java_version", Integer);
 def minecraftVersion = stonecutter.current.version
 apply plugin: "me.phoenixra.multiversion"
 multiversion.minecraftVersion = minecraftVersion
 def obfuscatedMc = multiversion.minecraftInfo.obfuscated
+int javaVersion = multiversion.minecraftInfo.javaVersion
 
-def modId = stonecutter.properties.get("mod_id")
-def modName = stonecutter.properties.get("mod_name")
+def modId = multiversion.properties.get("mod_id")
+def modName = multiversion.properties.get("mod_name")
 def branchType = ext.has("loader") ? loader : "common"
 
 // External
@@ -18,8 +18,8 @@ ext.obfuscatedMc = obfuscatedMc
 // ---- Setup ---------------------------------------------
 apply plugin: obfuscatedMc ? "dev.architectury.loom" : "dev.architectury.loom-no-remap"
 
-group = "${stonecutter.properties.get("mod_group")}.${modId}.${branchType}"
-version = "${stonecutter.properties.get("mod_version")}+mc${minecraftVersion}-${branchType}"
+group = "${multiversion.properties.get("mod_group")}.${modId}.${branchType}"
+version = "${multiversion.properties.get("mod_version")}+mc${minecraftVersion}-${branchType}"
 
 base.archivesName = modName
 java.toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)

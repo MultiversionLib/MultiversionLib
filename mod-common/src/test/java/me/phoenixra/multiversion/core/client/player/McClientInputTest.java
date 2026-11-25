@@ -1,4 +1,3 @@
-//~ client_input
 package me.phoenixra.multiversion.core.client.player;
 
 import net.minecraft.client.player.ClientInput;

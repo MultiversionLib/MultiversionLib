@@ -1,4 +1,3 @@
-//~ client_input
 package me.phoenixra.multiversion.core.client.player;
 
 import me.phoenixra.multiversion.framework.Facade;
@@ -9,19 +8,14 @@ import net.minecraft.world.phys.Vec2;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Cross-version facade over {@link ClientInput}. The local player's input, its key presses and the move vector
- * <p>
- * Sprint is left out: before 1.21.2 the player reads the sprint key directly, so the input has no sprint to read or
- * set. Reading the move vector needs no facade: vanilla's {@code getMoveVector()} exists on every version.
+ * Cross-version facade over {@link ClientInput}
  */
 @Facade
 public final class McClientInput {
     private McClientInput() {
     }
 
-    /**
-     * The local player's input, or null when there is no player.
-     */
+
     @Nullable
     public static ClientInput getClientInput() {
         LocalPlayer player = Minecraft.getInstance().player;

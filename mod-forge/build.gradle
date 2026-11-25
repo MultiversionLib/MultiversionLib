@@ -7,12 +7,12 @@ repositories {
     maven { name = "Forge"; url = "https://maven.minecraftforge.net/" }
 }
 dependencies {
-    forge "net.minecraftforge:forge:${minecraft_version}-${stonecutter.properties.get("forge_version")}"
+    forge "net.minecraftforge:forge:${minecraft_version}-${multiversion.properties.get("forge_version")}"
 }
 
 multiversion {
     modLoaderTools.packMcmeta {
-        description = stonecutter.properties.get("mod_description")
+        description = multiversion.properties.get("mod_description")
     }
 }
 tasks.named("processResources") {
@@ -28,6 +28,6 @@ loom {
 // Dev Runtime
 if (stonecutter.eval(minecraft_version, ">=26.3")) {
     dependencies {
-        minecraftClientRuntimeLibraries "org.lwjgl:lwjgl-tinyfd:${stonecutter.properties.get("lwjgl_version")}"
+        minecraftClientRuntimeLibraries "org.lwjgl:lwjgl-tinyfd:${multiversion.properties.get("lwjgl_version")}"
     }
 }

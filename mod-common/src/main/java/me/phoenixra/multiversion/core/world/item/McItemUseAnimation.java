@@ -30,14 +30,11 @@ public enum McItemUseAnimation {
      * The spears', from 1.21.11.
      */
     SPEAR,
-    /**
-     * Any animation the library doesn't know, such as the {@code CUSTOM} that Forge and NeoForge add before 1.21.2.
-     */
+
     CUSTOM;
 
-    /**
-     * The constant for {@code animation}, or {@link #CUSTOM} when the library doesn't know it.
-     */
+
+
     public static McItemUseAnimation fromVanilla(ItemUseAnimation animation) {
         return switch (animation) {
             case NONE -> NONE;
@@ -62,10 +59,7 @@ public enum McItemUseAnimation {
         };
     }
 
-    /**
-     * The running version's constant, or null when it has none: {@link #BUNDLE} before 1.21.4, {@link #SPEAR} before
-     * 1.21.11, and {@link #CUSTOM}.
-     */
+
     @Nullable
     public ItemUseAnimation toVanilla() {
         return switch (this) {

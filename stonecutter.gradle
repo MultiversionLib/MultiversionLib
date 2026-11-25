@@ -10,30 +10,10 @@ stonecutter.active "26.3" /* [SC] DO NOT EDIT */
 
 multiversion {
     stonecutterTools.renames { }
+    stonecutterTools.buildTasks { }
 }
 
-def modId = stonecutter.properties.get("mod_id")
+def modId = multiversion.properties.get("mod_id")
 stonecutter.parameters {
     swaps.put("mod_id", "public static final String MOD_ID = \"${modId}\";")
-
-    // Only in files that start with "//~ client_input": 1.21.2 also added a record named Input, which those files
-    // always write in full (net.minecraft.world.entity.player.Input), so the way back skips it.
-    replacements.regex(eval(current.version, "<1.21.2"), "client_input") {
-        replace("\\bClientInput\\b", "Input", "(?<!entity\\.player\\.)\\bInput\\b", "ClientInput")
-    }
-}
-
-// ----Build version tasks----
-def projectsByVersion = stonecutter.tree.getNodes().groupBy { it.metadata.version }
-projectsByVersion.each { version, nodes ->
-    tasks.register("${version}") {
-        group = "build version"
-        description = "Builds Minecraft ${version} for every mod-loader"
-        dependsOn nodes.collect { "${it.project.path}:build" }
-    }
-}
-tasks.register("buildAll") {
-    group = "build version"
-    description = "Builds every Minecraft version"
-    dependsOn projectsByVersion.keySet().collect { "${it}" }
 }

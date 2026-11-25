@@ -33,7 +33,7 @@ public final class McIdentifier {
     }
 
     /**
-     * The identifier written as {@code namespace:path}, or as {@code path} alone for the {@code minecraft} namespace.
+     * The identifier written as {@code namespace:path}, or as {@code path} for the {@code minecraft} namespace.
      * Throws an exception when pattern is incorrect
      */
     public static Identifier parse(String location) {

@@ -3,14 +3,14 @@ apply from: rootProject.file("gradle/minecraft.gradle")
 
 // To get rid of warnings with @Environment annotation sources missing
 dependencies {
-    def fabricLoader = "net.fabricmc:fabric-loader:${stonecutter.properties.get("fabric_loader_version")}"
+    def fabricLoader = "net.fabricmc:fabric-loader:${multiversion.properties.get("fabric_loader_version")}"
     compileOnly fabricLoader
     testCompileOnly fabricLoader
 }
 
 // ---JUnit
 dependencies {
-    testImplementation platform("org.junit:junit-bom:${stonecutter.properties.get("junit_version")}")
+    testImplementation platform("org.junit:junit-bom:${multiversion.properties.get("junit_version")}")
     testImplementation "org.junit.jupiter:junit-jupiter"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }

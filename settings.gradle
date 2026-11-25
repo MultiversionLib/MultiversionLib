@@ -1,5 +1,5 @@
 pluginManagement {
-    includeBuild("build-logic")
+    includeBuild("multiversion-gradle")
     repositories {
         maven { name = "Fabric"; url = "https://maven.fabricmc.net/" }
         maven { name = "Architectury"; url = "https://maven.architectury.dev/" }
@@ -10,27 +10,23 @@ pluginManagement {
 }
 plugins {
     id "dev.kikugie.stonecutter" version "0.10"
+    id "me.phoenixra.multiversion.settings"
 }
 
 rootProject.name = "MultiversionLib"
 
-// [targets] of stonecutter.properties.toml: Minecraft version -> the loaders it ships for
-def targets = stonecutter.properties.raw("targets").asMap().collectEntries { version, loaders ->
-    [(version): loaders.asList().collect { it.asPrimitive().content as String }]
-}
-def versionsFor = { String loader -> targets.findAll { it.value.contains(loader) }.keySet() as String[] }
 
 stonecutter {
     centralScript = "build.gradle"      // <branch>/build.gradle
 
     create(rootProject) {
         // Common
-        branch("mod-common") { versions(targets.keySet() as String[]) }
+        branch("mod-common") { versions(multiversion.versions) }
 
         // Mod-loaders
-        branch("mod-fabric") { versions(versionsFor("fabric")) }
-        branch("mod-forge") { versions(versionsFor("forge")) }
-        branch("mod-neoforge") { versions(versionsFor("neoforge")) }
+        branch("mod-fabric") { versions(multiversion.versionsFor("fabric")) }
+        branch("mod-forge") { versions(multiversion.versionsFor("forge")) }
+        branch("mod-neoforge") { versions(multiversion.versionsFor("neoforge")) }
 
         // The version used for commits
         vcsVersion = "26.3"

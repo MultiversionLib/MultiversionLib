@@ -26,9 +26,9 @@ def metadata
            "fabric_loader_version_range",
            "forge_version_range",
            "minecraft_version_range_fabric", "minecraft_version_range_forgelike"
-].collectEntries { [(it): stonecutter.properties.get(it)] }
+].collectEntries { [(it): multiversion.properties.get(it)] }
 if(stonecutter.eval(minecraft_version, ">1.20.1")) {
-    metadata["neoforge_version_range"] = stonecutter.properties.get("neoforge_version_range")
+    metadata["neoforge_version_range"] = multiversion.properties.get("neoforge_version_range")
 }
 
 // Process metadata
@@ -61,7 +61,7 @@ def collectJar = tasks.register("collectJar", Copy) {
     from(modJar.flatMap { it.archiveFile })
     into(rootProject.layout.buildDirectory.dir("libs"))
 
-    def currentJars = "${base.archivesName.get()}-${stonecutter.properties.get("mod_version")}+*.jar"
+    def currentJars = "${base.archivesName.get()}-${multiversion.properties.get("mod_version")}+*.jar"
     doFirst {
         delete fileTree(dir: destinationDir, include: "*.jar", exclude: currentJars)
     }
