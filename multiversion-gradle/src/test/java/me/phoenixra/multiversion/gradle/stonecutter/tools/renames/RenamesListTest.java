@@ -102,7 +102,7 @@ class RenamesListTest {
                 import net.minecraft.client.player.Input;
                 import java.util.List;
 
-                /** Uses {@link Input#tick()}. @see Input */
+                /** Uses {@link ClientInput#tick()}. @see ClientInput */
                 class Shapes<T extends Input> {
                     Input[] array;
                     List<Input> list;
@@ -334,34 +334,93 @@ class RenamesListTest {
         assertEquals(one, clientInput().apply(one, "1.21.4", ownPackage));
     }
 
-    // what a switch would change on the way back: a note with the old name, by its short name where the class is
-    // imported and by its full name anywhere
+    @Test
+    void aCommentKeepsItsNames() {
+        String newest = """
+                import net.minecraft.client.player.ClientInput;
+
+                /** Uses {@link ClientInput#tick()}. Was an Input before 1.21.2. */
+                class Notes {
+                    ClientInput input; // no Input any more
+                    //? if <1.21.2 {
+                    /*Input old = new net.minecraft.client.player.Input();
+                    *///?}
+                }
+                """;
+        String before = newest.replace("import net.minecraft.client.player.ClientInput;",
+                "import net.minecraft.client.player.Input;").replace("    ClientInput input;", "    Input input;");
+
+        assertEquals(before, clientInput().apply(newest, "1.21.1"));
+        assertEquals(newest, clientInput().apply(before, "1.21.2"));
+    }
+
+    @Test
+    void anImportInACommentBringsNoShortName() {
+        String text = """
+                //? if <1.21.2 {
+                /*import net.minecraft.client.player.Input;
+                *///?}
+
+                class Keys {
+                    Input keys;
+                }
+                """;
+
+        assertEquals(text, clientInput().apply(text, "26.3"));
+    }
+
+    @Test
+    void aFilesKindSaysWhatAComment() {
+        String widener = "#accessible class net/minecraft/client/player/Input\n"
+                + "accessible class net/minecraft/client/player/Input\n";
+
+        assertEquals("#accessible class net/minecraft/client/player/Input\n"
+                        + "accessible class net/minecraft/client/player/ClientInput\n",
+                clientInput().apply(widener, "26.3", Set.of(), CommentStyle.HASH));
+        assertEquals(widener.replace("Input", "ClientInput"),
+                clientInput().apply(widener, "26.3", Set.of(), CommentStyle.NONE));
+    }
+
+    @Test
+    void codeInTheNamesOfTwoVersionsAllGetsTheVersionsNames() {
+        String mixed = "import net.minecraft.client.player.ClientInput;\n\nclass Mixed {\n    ClientInput now;\n"
+                + "    Input before = new net.minecraft.client.player.Input();\n}\n";
+
+        assertEquals(mixed.replace("Input before = new net.minecraft.client.player.Input()",
+                "ClientInput before = new net.minecraft.client.player.ClientInput()"), clientInput().apply(mixed, "26.3"));
+    }
+
     @Test
     void aSwitchThereAndBackShowsWhatItWouldChange() {
         String sound = "import net.minecraft.client.player.ClientInput;\n\nclass Sound {\n    ClientInput input;\n}\n";
-        assertEquals(sound, clientInput().thereAndBack(sound, "1.21.1", "26.3"));
+        assertEquals(sound, clientInput().thereAndBack(sound, "1.21.1", "26.3", CommentStyle.SLASHES));
 
-        String note = "import net.minecraft.client.player.ClientInput;\n\nclass Note {\n    // Input before 1.21.2\n"
-                + "    ClientInput input;\n}\n";
-        assertEquals(note.replace("// Input before", "// ClientInput before"),
-                clientInput().thereAndBack(note, "1.21.1", "26.3"));
-        assertEquals("// was net.minecraft.client.player.ClientInput\n",
-                clientInput().thereAndBack("// was net.minecraft.client.player.Input\n", "1.21.1", "26.3"));
+        String note = sound.replace("class Sound {", "class Sound {\n    // Input before 1.21.2");
+        assertEquals(note, clientInput().thereAndBack(note, "1.21.1", "26.3", CommentStyle.SLASHES));
+
+        String mixed = sound.replace("class Sound {", "class Sound {\n    Input before;");
+        assertEquals(mixed.replace("Input before;", "ClientInput before;"),
+                clientInput().thereAndBack(mixed, "1.21.1", "26.3", CommentStyle.SLASHES));
+        assertEquals("Object was = net.minecraft.client.player.ClientInput.class;\n", clientInput().thereAndBack(
+                "Object was = net.minecraft.client.player.Input.class;\n", "1.21.1", "26.3", CommentStyle.SLASHES));
     }
 
     // a source may be in the names of any one version: a branch without the version switched to stays behind
     @Test
-    void aSourceComesBackWhenItIsInTheNamesOfOneVersion() {
+    void aSourceComesBackWhenItsCodeIsInTheNamesOfOneVersion() {
         List<String> versions = List.of("1.21.1", "26.3");
         String newest = "import net.minecraft.client.player.ClientInput;\n\nclass Sound {\n    ClientInput input;\n}\n";
         String oldest = newest.replace("ClientInput", "Input");
-        String mixed = newest.replace("class Sound {", "class Sound {\n    // Input before 1.21.2");
+        String note = newest.replace("class Sound {", "class Sound {\n    // Input before 1.21.2");
+        String mixed = newest.replace("class Sound {", "class Sound {\n    Input before;");
 
-        assertTrue(clientInput().comesBack(newest, "1.21.1", versions));
-        assertTrue(clientInput().comesBack(newest, "26.3", versions));
-        assertTrue(clientInput().comesBack(oldest, "26.3", versions));
-        assertFalse(clientInput().comesBack(mixed, "1.21.1", versions));
-        assertFalse(clientInput().comesBack(mixed, "26.3", versions));
+        assertTrue(clientInput().comesBack(newest, "1.21.1", versions, CommentStyle.SLASHES));
+        assertTrue(clientInput().comesBack(newest, "26.3", versions, CommentStyle.SLASHES));
+        assertTrue(clientInput().comesBack(oldest, "26.3", versions, CommentStyle.SLASHES));
+        assertTrue(clientInput().comesBack(note, "1.21.1", versions, CommentStyle.SLASHES));
+        assertTrue(clientInput().comesBack(note, "26.3", versions, CommentStyle.SLASHES));
+        assertFalse(clientInput().comesBack(mixed, "1.21.1", versions, CommentStyle.SLASHES));
+        assertFalse(clientInput().comesBack(mixed, "26.3", versions, CommentStyle.SLASHES));
     }
 
     @Test

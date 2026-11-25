@@ -60,7 +60,7 @@ public final class RenameSourcesTask implements Action<Task> {
         }
         try {
             String text = Files.readString(file);
-            String renamed = renames.applyShortNames(text, version, packageClasses);
+            String renamed = renames.apply(text, version, packageClasses, CommentStyle.of(file.getFileName().toString()));
             if (!renamed.equals(text)) {
                 Files.writeString(file, renamed);
             }

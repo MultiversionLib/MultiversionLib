@@ -2,6 +2,7 @@ package me.phoenixra.multiversion.gradle.common.framework;
 
 import dev.kikugie.stonecutter.StonecutterPlugin;
 import dev.kikugie.stonecutter.build.StonecutterBuildExtension;
+import org.gradle.api.GradleException;
 import org.gradle.api.Project;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,6 +28,14 @@ public final class StonecutterInfo {
         return true;
     }
 
+
+    public static File process(Project project, File source, String destination) {
+        if (project.getExtensions().findByName("stonecutter") instanceof StonecutterBuildExtension node) {
+            return node.process(source, destination);
+        }
+        throw new GradleException("processFile is for a project of a Stonecutter version, and " + project
+                + " is none.");
+    }
 
     public static boolean seesFilesChangeSourceDirectory() {
         return !isBefore010();

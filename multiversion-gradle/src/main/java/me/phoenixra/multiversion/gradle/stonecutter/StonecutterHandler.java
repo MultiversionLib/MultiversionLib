@@ -4,8 +4,9 @@ import dev.kikugie.stonecutter.build.task.StonecutterGenerateTask;
 import dev.kikugie.stonecutter.build.task.StonecutterMergeTask;
 import dev.kikugie.stonecutter.controller.StonecutterControllerExtension;
 import me.phoenixra.multiversion.gradle.common.framework.StonecutterInfo;
+import me.phoenixra.multiversion.gradle.common.framework.VersionRenames;
 import me.phoenixra.multiversion.gradle.stonecutter.tools.BuildTasksTool;
-import me.phoenixra.multiversion.gradle.stonecutter.tools.renames.RenameRecord;
+import me.phoenixra.multiversion.gradle.stonecutter.tools.renames.CommentStyle;
 import me.phoenixra.multiversion.gradle.stonecutter.tools.renames.RenameSourcesTask;
 import me.phoenixra.multiversion.gradle.stonecutter.tools.renames.RenameBackwardsTask;
 import me.phoenixra.multiversion.gradle.stonecutter.tools.renames.RenamesList;
@@ -47,16 +48,6 @@ public final class StonecutterHandler {
         }
         controller.afterEvaluate(evaluated -> {
             RenamesList list = renames.get();
-            stonecutter.parameters(node -> {
-                String version = node.getCurrent().getVersion();
-                for (RenameRecord rename : list) {
-                    for (RenameRecord.Replacement replacement : rename.replacements(list.nameIn(rename, version))) {
-                        String name = replacement.quotedName();
-                        node.getReplacements().regex(rename.isValidFor(version),
-                                regex -> regex.replace(replacement.oldPattern(), name, replacement.newPattern(), name));
-                    }
-                }
-            });
             String active = stonecutter.getActive().getVersion();
             List<String> versions = stonecutter.getTree().getNodes().stream()
                     .map(node -> node.getMetadata().getVersion()).distinct().toList();
@@ -66,9 +57,12 @@ public final class StonecutterHandler {
             Map<String, List<TaskProvider<RenameBackwardsTask>>> checks = new HashMap<>();
             stonecutter.getTree().getNodes().forEach(node -> {
                 String version = node.getMetadata().getVersion();
+                String signature = list.signature(version);
+                node.getProject().getExtensions().add(VersionRenames.class, "multiversionRenames",
+                        (fileName, text) -> list.apply(text, version, Set.of(), CommentStyle.of(fileName)));
                 TaskContainer tasks = node.getProject().getTasks();
                 tasks.withType(StonecutterGenerateTask.class).configureEach(task -> {
-                    task.getInputs().property("multiversionRenames", list.signature(version));
+                    task.getInputs().property("multiversionRenames", signature);
                     task.doLast(new RenameSourcesTask(list, version));
                 });
                 checks.computeIfAbsent(version, each -> new ArrayList<>()).add(tasks.register("checkRenamesComeBack",

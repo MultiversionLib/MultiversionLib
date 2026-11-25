@@ -20,7 +20,7 @@ public final class McIdentifier {
         //? if >=1.21 {
         return Identifier.fromNamespaceAndPath(namespace, path);
         //?} else {
-        /*return new Identifier(namespace, path);
+        /*return new ResourceLocation(namespace, path);
         *///?}
     }
 
@@ -40,7 +40,7 @@ public final class McIdentifier {
         //? if >=1.21 {
         return Identifier.parse(location);
         //?} else {
-        /*return new Identifier(location);
+        /*return new ResourceLocation(location);
         *///?}
     }
 
@@ -60,7 +60,7 @@ public final class McIdentifier {
         //? if >=1.21 {
         return Identifier.withDefaultNamespace(path);
         //?} else {
-        /*return new Identifier(Identifier.DEFAULT_NAMESPACE, path);
+        /*return new ResourceLocation(ResourceLocation.DEFAULT_NAMESPACE, path);
         *///?}
     }
 }

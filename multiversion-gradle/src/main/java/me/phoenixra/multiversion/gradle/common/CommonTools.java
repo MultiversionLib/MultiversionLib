@@ -1,12 +1,19 @@
 package me.phoenixra.multiversion.gradle.common;
 
 import me.phoenixra.multiversion.gradle.common.framework.ResourcesTool;
+import me.phoenixra.multiversion.gradle.common.framework.StonecutterInfo;
+import me.phoenixra.multiversion.gradle.common.framework.VersionRenames;
 import me.phoenixra.multiversion.gradle.common.tools.DataFoldersTool;
 import me.phoenixra.multiversion.gradle.common.tools.RangeFilesTool;
 import org.gradle.api.Action;
+import org.gradle.api.GradleException;
 import org.gradle.api.Project;
 
 import javax.inject.Inject;
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 
 /**
  * API for Common tools (Intended for usage anywhere)
@@ -37,5 +44,26 @@ public class CommonTools {
             rangeFiles.apply();
         }
         action.execute(rangeFiles);
+    }
+
+
+    public File processFile(File source, String destination) {
+        File processed = StonecutterInfo.process(project, source, destination);
+        VersionRenames renames = project.getExtensions().findByType(VersionRenames.class);
+        if (renames == null) {
+            return processed;
+        }
+        try {
+            String text = Files.readString(processed.toPath());
+            String renamed = renames.apply(source.getName(), text);
+            if (!renamed.equals(text)) {
+                Files.writeString(processed.toPath(), renamed);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (IllegalStateException clash) {
+            throw new GradleException(source + ": " + clash.getMessage());
+        }
+        return processed;
     }
 }

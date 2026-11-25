@@ -52,8 +52,9 @@ public abstract class RenameBackwardsTask extends DefaultTask {
             } catch (IOException toldByTheGenerateTask) {
                 continue;
             }
-            if (!renames.comesBack(text, version, getVersions().get())) {
-                changed.add(describe(source, text, renames, version, active));
+            CommentStyle comments = CommentStyle.of(source.getName());
+            if (!renames.comesBack(text, version, getVersions().get(), comments)) {
+                changed.add(describe(source, text, renames, version, active, comments));
             }
         }
         if (!changed.isEmpty()) {
@@ -62,15 +63,16 @@ public abstract class RenameBackwardsTask extends DefaultTask {
                     + " Minecraft version.\n"
                     + String.join("\n", changed.subList(0, Math.min(FILES, changed.size())))
                     + (more > 0 ? "\n... and " + more + " more" : "")
-                    + "\nUse the names of one version in each file, comments included. Nothing was switched.");
+                    + "\nUse the names of one version in the code of each file. Nothing was switched.");
         }
     }
 
-    private static String describe(File source, String text, RenamesList renames, String version, String active) {
+    private static String describe(File source, String text, RenamesList renames, String version, String active,
+                                   CommentStyle comments) {
         StringBuilder lines = new StringBuilder(source.toString());
         String back;
         try {
-            back = renames.thereAndBack(text, version, active);
+            back = renames.thereAndBack(text, version, active, comments);
         } catch (IllegalStateException toldByTheGenerateTask) {
             return lines.toString();
         }

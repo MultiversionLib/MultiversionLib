@@ -43,7 +43,7 @@ class RenamesBlockTest {
                 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
                 import com.mojang.renderpearl.api.vertex.VertexFormat;
 
-                // Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;
+                // a note keeps its names: OldName, NewName, com.mojang.blaze3d.vertex.VertexFormat.Mode
                 class Names {
                     NewName name;
                     //? if >=1.21 {
@@ -52,6 +52,7 @@ class RenamesBlockTest {
                     NewName after;
                     VertexFormat format;
                     PrimitiveTopology mode;
+                    String descriptor = "Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;";
                 }
                 """;
         Path names = build.write("src/main/java/q/Names.java", newest);
@@ -68,7 +69,7 @@ class RenamesBlockTest {
                 import com.mojang.blaze3d.vertex.VertexFormat.Mode;
                 import com.mojang.blaze3d.vertex.VertexFormat;
 
-                // Lcom/mojang/blaze3d/vertex/VertexFormat$Mode;
+                // a note keeps its names: OldName, NewName, com.mojang.blaze3d.vertex.VertexFormat.Mode
                 class Names {
                     OldName name;
                     //? if >=1.21 {
@@ -77,6 +78,7 @@ class RenamesBlockTest {
                     OldName after;
                     VertexFormat format;
                     VertexFormat.Mode mode;
+                    String descriptor = "Lcom/mojang/blaze3d/vertex/VertexFormat$Mode;";
                 }
                 """, Files.readString(names));
         assertEquals("{\"NewName\": \"p.OldName\"}\n", Files.readString(lang));
@@ -84,6 +86,94 @@ class RenamesBlockTest {
         runner.withArguments("Reset active project").build();
         assertEquals(newest, Files.readString(names));
         assertEquals("{\"NewName\": \"p.NewName\"}\n", Files.readString(lang));
+    }
+
+    @Test
+    void aBlockThatIsOffKeepsItsNames() throws IOException {
+        String newest = """
+                package q;
+
+                import p.NewName;
+
+                class Blocks {
+                    NewName now;
+                    //? if <1.21 {
+                    /*OldName before = new p.OldName();
+                    *///?}
+                    //? if >=1.21 {
+                    NewName after = new p.NewName();
+                    //?}
+                }
+                """;
+        String oldest = """
+                package q;
+
+                import p.OldName;
+
+                class Blocks {
+                    OldName now;
+                    //? if <1.21 {
+                    OldName before = new p.OldName();
+                    //?}
+                    //? if >=1.21 {
+                    /*NewName after = new p.NewName();
+                    *///?}
+                }
+                """;
+        String widener = """
+                accessible class p/NewName
+                #? if <1.21 {
+                #accessible field p/OldName old Lp/OldName;
+                #?}
+                """;
+        Path blocks = build.write("src/main/java/q/Blocks.java", newest);
+        Path resource = build.write("src/main/resources/mod.accesswidener", widener);
+        GradleRunner runner = build.stonecutterBuild("0.10", TREE, "26.3", BLOCK);
+
+        runner.withArguments(GENERATE).build();
+        assertEquals(oldest, build.read("versions/1.20.1/build/generated/stonecutter/main/java/q/Blocks.java"));
+        assertEquals(newest, Files.readString(blocks));
+
+        runner.withArguments("Set active project to 1.20.1").build();
+        assertEquals(oldest, Files.readString(blocks));
+        assertEquals("""
+                accessible class p/OldName
+                #? if <1.21 {
+                accessible field p/OldName old Lp/OldName;
+                #?}
+                """, Files.readString(resource));
+
+        runner.withArguments("Reset active project").build();
+        assertEquals(newest, Files.readString(blocks));
+        assertEquals(widener, Files.readString(resource));
+    }
+
+    @Test
+    void aBlockThatWasOnInAnotherVersionComesBackInThatVersionsNames() throws IOException {
+        String newest = """
+                package q;
+
+                class Span {
+                    //? if <26 {
+                    /*p.OldName before;
+                    *///?}
+                }
+                """;
+        Path span = build.write("src/main/java/q/Span.java", newest);
+        GradleRunner runner = build.stonecutterBuild("0.10", """
+                versions("1.20.1", "1.21.1", "26.3")
+                vcsVersion = "26.3"
+                """, "26.3", BLOCK);
+
+        runner.withArguments("Set active project to 1.20.1").build();
+        runner.withArguments("Reset active project").build();
+        assertEquals(newest, Files.readString(span));
+
+        runner.withArguments("Set active project to 1.21.1").build();
+        assertEquals(newest.replace("/*p.OldName before;\n    *///?}", "p.NewName before;\n    //?}"),
+                Files.readString(span));
+        runner.withArguments("Reset active project").build();
+        assertEquals(newest.replace("p.OldName", "p.NewName"), Files.readString(span));
     }
 
     // someone works on 1.20.1 for a while: what they write there, in its names, goes back to the newest ones
@@ -176,20 +266,29 @@ class RenamesBlockTest {
         assertFalse(output.contains("/generated/stonecutter/main/java/q/Both.java: This source"), output);
     }
 
-    // both builds give Loom their access widener this way: a file of no source set, so no generate task writes it
+    // both builds give Loom their access widener this way: a file of no source set, so no generate task writes it.
+    // Stonecutter's own process knows no renames, so the build asks the plugin
     @Test
-    void aFileStonecutterProcessesOnItsOwnGetsItsFullNamesAndTexts() throws IOException {
+    void aFileOfNoSourceSetIsProcessedAndRenamedForItsVersion() throws IOException {
         build.write("extra/mod.accesswidener", """
                 accessWidener\tv1\tofficial
                 accessible class com/mojang/renderpearl/api/pipeline/PrimitiveTopology
                 accessible class p/NewName
+                #? if <1.21 {
+                #accessible field p/OldName old Lp/OldName;
+                #?} else {
+                accessible field p/NewName now Lp/NewName;
+                #?}
                 """);
         GradleRunner runner = build.stonecutterBuild("0.10", TREE, "26.3", BLOCK);
         build.write("build.gradle", """
                 plugins {
                     id "java"
+                    id "me.phoenixra.multiversion"
                 }
-                stonecutter.process(rootProject.file("extra/mod.accesswidener"), "build/mod.accesswidener")
+                def widener = multiversion.commonTools.processFile(rootProject.file("extra/mod.accesswidener"),
+                        "build/mod.accesswidener")
+                assert widener == file("build/mod.accesswidener")
                 """);
         runner.withArguments("help").build();
 
@@ -197,11 +296,29 @@ class RenamesBlockTest {
                 accessWidener\tv1\tnamed
                 accessible class com/mojang/blaze3d/vertex/VertexFormat$Mode
                 accessible class p/OldName
+                #? if <1.21 {
+                accessible field p/OldName old Lp/OldName;
+                #?} else {
+                #accessible field p/NewName now Lp/NewName;
+                #?}
                 """, build.read("versions/1.20.1/build/mod.accesswidener"));
         assertEquals(build.read("extra/mod.accesswidener"), build.read("versions/26.3/build/mod.accesswidener"));
+        // a second configuration gives the same files
+        runner.withArguments("help").build();
+        assertTrue(build.read("versions/1.20.1/build/mod.accesswidener").contains("accessible class p/OldName\n"));
     }
 
-    // Stonecutter renames the texts, the step after it only the short names: renamed by both, this text would grow
+    @Test
+    void aFileIsProcessedOnlyInAProjectOfAStonecutterVersion() throws IOException {
+        build.write("mod.accesswidener", "accessWidener\tv1\tofficial\n");
+        String output = build.javaProject("""
+                multiversion.commonTools.processFile(file("mod.accesswidener"), "build/mod.accesswidener")
+                """, "help").buildAndFail().getOutput();
+
+        assertTrue(output.contains("processFile is for a project of a Stonecutter version"), output);
+    }
+
+    // the step after Stonecutter renames a text once, also when the task runs again over its own result
     @Test
     void aTextIsRenamedOnceInAGeneratedSource() throws IOException {
         build.write("src/main/resources/names.json", "{\"key\": \"marker\"}\n");
@@ -212,7 +329,9 @@ class RenamesBlockTest {
                     }
                 }
                 """;
-        build.stonecutterBuild("0.10", TREE, "26.3", block).withArguments(GENERATE).build();
+        GradleRunner runner = build.stonecutterBuild("0.10", TREE, "26.3", block);
+        runner.withArguments(GENERATE).build();
+        runner.withArguments(GENERATE, "--rerun-tasks").build();
 
         assertEquals("{\"key\": \"old marker\"}\n",
                 build.read("versions/1.20.1/build/generated/stonecutter/main/resources/names.json"));
@@ -226,7 +345,8 @@ class RenamesBlockTest {
         assertTrue(output.contains("renames { } needs Stonecutter 0.10 or newer, and this build has 0.9.8."), output);
     }
 
-    // a note with an old name would come back with the new one: the switch stops before it copies anything
+    // code with an old name next to the new one would come back with the new one: the switch stops before it
+    // copies anything. A note with the old name is no reason to stop
     @Test
     void aSwitchThatWouldChangeASourceOnTheWayBackStopsFirst() throws IOException {
         String text = """
@@ -234,21 +354,28 @@ class RenamesBlockTest {
 
                 import p.NewName;
 
-                class Note {
+                class Mixed {
                     // was OldName before 1.21
+                    OldName before;
                     NewName name;
                 }
                 """;
-        Path note = build.write("src/main/java/q/Note.java", text);
-        String output = build.stonecutterBuild("0.10", TREE, "26.3", BLOCK)
-                .withArguments("Set active project to 1.20.1").buildAndFail().getOutput().replace('\\', '/');
+        Path mixed = build.write("src/main/java/q/Mixed.java", text);
+        GradleRunner runner = build.stonecutterBuild("0.10", TREE, "26.3", BLOCK);
+        String output = runner.withArguments("Set active project to 1.20.1").buildAndFail().getOutput().replace('\\', '/');
 
         assertTrue(output.contains("Switch to Minecraft 1.20.1 stopped"), output);
-        assertTrue(output.contains("/src/main/java/q/Note.java"), output);
-        assertTrue(output.contains("line 6: // was OldName before 1.21"), output);
-        assertTrue(output.contains("would become: // was NewName before 1.21"), output);
-        assertEquals(text, Files.readString(note));
+        assertTrue(output.contains("/src/main/java/q/Mixed.java"), output);
+        assertTrue(output.contains("line 7: OldName before;"), output);
+        assertTrue(output.contains("would become: NewName before;"), output);
+        assertFalse(output.contains("line 6:"), output);
+        assertEquals(text, Files.readString(mixed));
         assertTrue(build.read("stonecutter.gradle").contains("stonecutter.active \"26.3\""));
+
+        // with the note alone the same switch goes through, and the note is as it was
+        build.write("src/main/java/q/Mixed.java", text.replace("    OldName before;\n", ""));
+        runner.withArguments("Set active project to 1.20.1").build();
+        assertTrue(Files.readString(mixed).contains("    // was OldName before 1.21\n    OldName name;\n"));
     }
 
     // no branch is switched when a source of another branch would not come back
@@ -256,7 +383,8 @@ class RenamesBlockTest {
     void aSwitchStopsForEveryBranchWhenOneWouldChange() throws IOException {
         String sound = "package q;\n\nimport p.NewName;\n\nclass Sound {\n    NewName name;\n}\n";
         Path api = build.write("api/src/main/java/q/Sound.java", sound);
-        build.write("core/src/main/java/r/Note.java", "package r;\n\n// was p.OldName before 1.21\nclass Note {\n}\n");
+        build.write("core/src/main/java/r/Note.java",
+                "package r;\n\nclass Note {\n    Object was = p.OldName.class;\n    Object now = p.NewName.class;\n}\n");
         build.write("api/build.gradle", "plugins {\n    id \"java\"\n}\n");
         build.write("core/build.gradle", "plugins {\n    id \"java\"\n}\n");
         GradleRunner runner = build.stonecutterBuild("0.10", """
@@ -266,10 +394,10 @@ class RenamesBlockTest {
                 """, "26.3", BLOCK);
 
         String output = runner.withArguments("Set active project to 1.20.1").buildAndFail().getOutput();
-        assertTrue(output.contains("would become: // was p.NewName before 1.21"), output);
+        assertTrue(output.contains("would become: Object was = p.NewName.class;"), output);
         assertEquals(sound, Files.readString(api));
 
-        // without the note the same switch goes through, in both branches
+        // without the mixed names the same switch goes through, in both branches
         build.write("core/src/main/java/r/Note.java", "package r;\n\nclass Note {\n}\n");
         runner.withArguments("Set active project to 1.20.1").build();
         assertEquals(sound.replace("NewName", "OldName"), Files.readString(api));
@@ -320,10 +448,10 @@ class RenamesBlockTest {
                 + " p.NewName (p.OldName before 1.21) and q.OldName, a class of its own package."), output);
     }
 
-    // of two names that start at one place Stonecutter takes the longer, whatever the order the build declares them in
+    // of two names that start at one place the longer is taken, whatever the order the build declares them in
     @Test
     void aNestedClassDeclaredAfterItsOuterClassIsStillFoundFirst() throws IOException {
-        Path names = build.write("src/main/java/q/Names.java", "// p.Thing p.Thing.Piece Lp/Thing$Piece;\n");
+        Path names = build.write("src/main/resources/names.txt", "p.Thing p.Thing.Piece Lp/Thing$Piece;\n");
         GradleRunner runner = build.stonecutterBuild("0.10", TREE, "26.3", """
                 multiversion {
                     stonecutterTools.renames {
@@ -335,9 +463,9 @@ class RenamesBlockTest {
                 """);
 
         runner.withArguments("Set active project to 1.20.1").build();
-        assertEquals("// o.Thing o.Thing.Part Lo/Thing$Part;\n", Files.readString(names));
+        assertEquals("o.Thing o.Thing.Part Lo/Thing$Part;\n", Files.readString(names));
         runner.withArguments("Reset active project").build();
-        assertEquals("// p.Thing p.Thing.Piece Lp/Thing$Piece;\n", Files.readString(names));
+        assertEquals("p.Thing p.Thing.Piece Lp/Thing$Piece;\n", Files.readString(names));
     }
 
     @Test

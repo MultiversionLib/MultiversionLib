@@ -17,3 +17,19 @@ def modId = multiversion.properties.get("mod_id")
 stonecutter.parameters {
     swaps.put("mod_id", "public static final String MOD_ID = \"${modId}\";")
 }
+
+tasks.register("zipAll", Zip) {
+    group = "build"
+    description = "Builds every version and packs this version's jars from <root>/build/libs into one zip"
+    dependsOn "buildAll"
+
+    def modName = multiversion.properties.get("mod_name")
+    def modVersion = multiversion.properties.get("mod_version")
+    from(layout.buildDirectory.dir("libs")) { include "${modName}-${modVersion}+*.jar" }
+    archiveFileName = "${modName}-${modVersion}.zip"
+    destinationDirectory = layout.buildDirectory.dir("zip")
+
+    // The same jars give the same zip, byte for byte
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}

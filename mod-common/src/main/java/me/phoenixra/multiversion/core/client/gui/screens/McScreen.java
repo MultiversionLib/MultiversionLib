@@ -10,7 +10,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 //?} else {
-/*import net.minecraft.util.Util;
+/*import net.minecraft.Util;
 *///?}
 //? if <26.1 {
 /*import net.minecraft.client.Minecraft;
@@ -145,24 +145,24 @@ public abstract class McScreen extends Screen {
     }
     //?} elif >=1.21.6 {
     /*@Override
-    public final void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public final void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         mcRenderBackground(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
-    public final void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         mcRender(graphics, mouseX, mouseY, partialTick);
     }
     *///?} elif >=1.20.2 {
     /*@Override
-    public final void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public final void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (!contentsPass) {
             mcRenderBackground(graphics, mouseX, mouseY, partialTick);
         }
     }
 
     @Override
-    public final void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         mcRenderBackground(graphics, mouseX, mouseY, partialTick);
         contentsPass = true;
         try {
@@ -173,7 +173,7 @@ public abstract class McScreen extends Screen {
     }
     *///?} else {
     /*@Override
-    public final void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         mcRenderBackground(graphics, mouseX, mouseY, partialTick);
         mcRender(graphics, mouseX, mouseY, partialTick);
     }

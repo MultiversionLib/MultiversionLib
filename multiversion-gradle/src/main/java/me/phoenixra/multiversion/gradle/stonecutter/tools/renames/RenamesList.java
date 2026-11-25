@@ -73,17 +73,23 @@ public final class RenamesList implements Iterable<RenameRecord> {
     }
 
     public String apply(String text, String version, Set<String> packageClasses) {
-        return applyShortNames(everywhere(text, version), version, packageClasses);
+        return apply(text, version, packageClasses, CommentStyle.SLASHES);
     }
 
-    public String thereAndBack(String text, String version, String active) {
-        return apply(apply(text, version), active);
+    public String apply(String text, String version, Set<String> packageClasses, CommentStyle comments) {
+        CommentStyle.Code source = comments.codeOf(text);
+        return source.withComments(applyShortNames(everywhere(source.code(), version), version, packageClasses));
     }
 
-    public boolean comesBack(String text, String version, List<String> versions) {
+    public String thereAndBack(String text, String version, String active, CommentStyle comments) {
+        return apply(apply(text, version, Set.of(), comments), active, Set.of(), comments);
+    }
+
+    public boolean comesBack(String text, String version, List<String> versions, CommentStyle comments) {
         for (String written : versions) {
             try {
-                if (apply(text, written).equals(text) && thereAndBack(text, version, written).equals(text)) {
+                if (apply(text, written, Set.of(), comments).equals(text)
+                        && thereAndBack(text, version, written, comments).equals(text)) {
                     return true;
                 }
             } catch (IllegalStateException notInItsNames) {
@@ -93,7 +99,7 @@ public final class RenamesList implements Iterable<RenameRecord> {
         return false;
     }
 
-    public String applyShortNames(String text, String version, Set<String> packageClasses) {
+    private String applyShortNames(String text, String version, Set<String> packageClasses) {
         String result = text;
         for (RenameRecord rename : inOrderFor(version)) {
             result = shortName(rename, result, version, packageClasses);
