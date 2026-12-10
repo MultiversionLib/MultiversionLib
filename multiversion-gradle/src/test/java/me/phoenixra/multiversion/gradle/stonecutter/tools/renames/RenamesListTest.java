@@ -41,7 +41,7 @@ class RenamesListTest {
                 import com.mojang.blaze3d.vertex.VertexFormat.Mode;
                 UseAnim, net.minecraft.world.item.UseAnim, not ItemUseAnimations or MyItemUseAnimation
                 Util, net.minecraft.Util, net/minecraft/Util, net.minecraft.Util.Inner, not net.minecraft.util.UtilX
-                VertexFormat.Mode, com/mojang/blaze3d/vertex/VertexFormat$Mode, not a.PrimitiveTopology
+                Mode, com/mojang/blaze3d/vertex/VertexFormat$Mode, not a.PrimitiveTopology
                 drawState().mode()
                 """, renames.apply(newest, "1.20.1"));
     }
@@ -233,10 +233,71 @@ class RenamesListTest {
         renames.clazz("26.2", "a.Outer$Mode", "b.Topology");
 
         assertEquals("import a.Outer;\nTopology mode;\n", renames.apply("import a.Outer;\nOuter.Mode mode;\n", "26.2"));
-        String newest = "import b.Topology;\nTopology mode;\n";
-        String before = "import a.Outer.Mode;\nOuter.Mode mode;\n";
-        assertEquals(before, renames.apply(newest, "1.21.1"));
-        assertEquals(newest, renames.apply(before, "26.2"));
+    }
+
+    @Test
+    void aNestedClassImportedWithoutItsOuterClassGoesByItsOwnName() {
+        RenamesList renames = RenamesList.builtInList();
+        String newest = """
+                import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+
+                class Floor {
+                    PrimitiveTopology mode = PrimitiveTopology.QUADS;
+                }
+                """;
+        String oldest = """
+                import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+
+                class Floor {
+                    Mode mode = Mode.QUADS;
+                }
+                """;
+
+        assertEquals(oldest, renames.apply(newest, "1.20.1"));
+        assertEquals(newest, renames.apply(oldest, "26.3"));
+        assertEquals(newest.replace("renderpearl.api.pipeline", "blaze3d"), renames.apply(oldest, "26.2"));
+        assertEquals("import a.Outer.Mode;\nMode mode;\n",
+                clazz("26.2", "a.Outer$Mode", "b.Topology").apply("import b.Topology;\nTopology mode;\n", "1.21.1"));
+        assertEquals("import b.Topology;\nTopology mode;\n",
+                clazz("26.2", "a.Outer$Mode", "b.Topology").apply("import a.Outer.Mode;\nMode mode;\n", "26.2"));
+
+        // a wildcard import of the outer class's package brings Outer.Inner
+        String packageNewest = "import com.mojang.blaze3d.vertex.*;\n" + newest;
+        String packageOldest = "import com.mojang.blaze3d.vertex.*;\n"
+                + oldest.replace("Mode mode = Mode.QUADS", "VertexFormat.Mode mode = VertexFormat.Mode.QUADS");
+        assertEquals(packageOldest, renames.apply(packageNewest, "1.20.1"));
+        assertEquals(packageNewest, renames.apply(packageOldest, "26.3"));
+    }
+
+    @Test
+    void aTypeTheSourceDeclaresKeepsItsShortName() {
+        RenamesList renames = RenamesList.builtInList();
+        String newest = """
+                import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+                import com.mojang.renderpearl.api.vertex.VertexFormat;
+
+                class Floor {
+                    enum Mode { ON }
+                    Mode on = Mode.ON;
+                    PrimitiveTopology mode = PrimitiveTopology.QUADS;
+                }
+                """;
+        String oldest = """
+                import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+                import com.mojang.blaze3d.vertex.VertexFormat;
+
+                class Floor {
+                    enum Mode { ON }
+                    Mode on = Mode.ON;
+                    VertexFormat.Mode mode = VertexFormat.Mode.QUADS;
+                }
+                """;
+
+        assertEquals(oldest, renames.apply(newest, "1.20.1"));
+        assertEquals(newest, renames.apply(oldest, "26.3"));
+        String alone = newest.replace("import com.mojang.renderpearl.api.vertex.VertexFormat;\n", "");
+        assertEquals(oldest.replace("import com.mojang.blaze3d.vertex.VertexFormat;\n", ""),
+                renames.apply(alone, "1.20.1"));
     }
 
     // a shape from Visor: Mode's old outer class has moved too, by a rename of its own, and is no second VertexFormat
@@ -497,8 +558,11 @@ class RenamesListTest {
         List<McVersionInfo> known = List.copyOf(McVersionInfo.known());
 
         for (McVersionInfo from : known) {
+            StringBuilder imports = new StringBuilder();
+            renames.forEach(rename -> imports.append(importIn(renames, rename, from)));
+            SourceImports all = SourceImports.of(imports.toString());
             StringBuilder source = new StringBuilder();
-            renames.forEach(rename -> source.append(namesIn(renames, rename, from)));
+            renames.forEach(rename -> source.append(namesIn(renames, rename, from, all)));
             String text = source.toString();
             for (McVersionInfo to : known) {
                 assertEquals(text, renames.apply(renames.apply(text, to.version()), from.version()),
@@ -509,22 +573,33 @@ class RenamesListTest {
 
     /** A source that imports the rename's class and names it every way, in the names of one version. */
     private static String namesIn(RenamesList renames, RenameRecord rename, McVersionInfo minecraft) {
+        return namesIn(renames, rename, minecraft, SourceImports.of(importIn(renames, rename, minecraft)));
+    }
+
+    private static String namesIn(RenamesList renames, RenameRecord rename, McVersionInfo minecraft,
+                                  SourceImports imports) {
         String name = renames.nameIn(rename, minecraft.version());
-        StringBuilder text = new StringBuilder();
-        if (rename.type() == RenameRecord.Type.CLASS) {
-            text.append("import ").append(rename.replacements(name).get(0).name()).append(";\n");
-        }
+        StringBuilder text = new StringBuilder(importIn(renames, rename, minecraft));
         rename.replacements(name).forEach(replacement -> text.append(replacement.name()).append('\n'));
-        RenameRecord.Replacement shortName = rename.shortName(name);
-        if (shortName != null) {
-            text.append(shortName.name()).append('\n');
+        if (rename.hasShortName()) {
+            text.append(rename.shortName(name, imports)).append('\n');
         }
         return text.toString();
     }
 
+    private static String importIn(RenamesList renames, RenameRecord rename, McVersionInfo minecraft) {
+        String name = renames.nameIn(rename, minecraft.version());
+        return rename.type() == RenameRecord.Type.CLASS
+                ? "import " + rename.replacements(name).get(0).name() + ";\n" : "";
+    }
+
     private static RenamesList clientInput() {
+        return clazz("1.21.2", "net.minecraft.client.player.Input", "net.minecraft.client.player.ClientInput");
+    }
+
+    private static RenamesList clazz(String since, String oldName, String newName) {
         RenamesList renames = new RenamesList();
-        renames.clazz("1.21.2", "net.minecraft.client.player.Input", "net.minecraft.client.player.ClientInput");
+        renames.clazz(since, oldName, newName);
         return renames;
     }
 }

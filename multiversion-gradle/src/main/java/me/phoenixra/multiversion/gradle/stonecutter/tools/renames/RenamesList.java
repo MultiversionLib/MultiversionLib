@@ -78,7 +78,9 @@ public final class RenamesList implements Iterable<RenameRecord> {
 
     public String apply(String text, String version, Set<String> packageClasses, CommentStyle comments) {
         CommentStyle.Code source = comments.codeOf(text);
-        return source.withComments(applyShortNames(everywhere(source.code(), version), version, packageClasses));
+        SourceImports written = SourceImports.of(source.code());
+        return source.withComments(
+                applyShortNames(everywhere(source.code(), version), version, packageClasses, written));
     }
 
     public String thereAndBack(String text, String version, String active, CommentStyle comments) {
@@ -99,10 +101,10 @@ public final class RenamesList implements Iterable<RenameRecord> {
         return false;
     }
 
-    private String applyShortNames(String text, String version, Set<String> packageClasses) {
+    private String applyShortNames(String text, String version, Set<String> packageClasses, SourceImports written) {
         String result = text;
         for (RenameRecord rename : inOrderFor(version)) {
-            result = shortName(rename, result, version, packageClasses);
+            result = shortName(rename, result, version, packageClasses, written);
         }
         return result;
     }
@@ -149,19 +151,19 @@ public final class RenamesList implements Iterable<RenameRecord> {
         return result;
     }
 
-    private String shortName(RenameRecord rename, String text, String version, Set<String> packageClasses) {
+    private String shortName(RenameRecord rename, String text, String version, Set<String> packageClasses,
+                             SourceImports written) {
         boolean has = rename.isValidFor(version);
-        String name = nameIn(rename, version);
-        RenameRecord.Replacement shortName = rename.shortName(name);
-        if (shortName == null || !text.contains(rename.lastWord(has))) {
+        if (!rename.hasShortName() || !text.contains(rename.lastWord(has))) {
             return text;
         }
-        Matcher found = Pattern.compile(has ? shortName.oldPattern() : shortName.newPattern()).matcher(text);
+        String name = nameIn(rename, version);
+        UnaryOperator<String> inVersion = className -> everywhere(className, version);
+        Matcher found = Pattern.compile(rename.shortPattern(has, name, written, inVersion)).matcher(text);
         if (!found.find()) {
             return text;
         }
         SourceImports imports = SourceImports.of(text);
-        UnaryOperator<String> inVersion = className -> everywhere(className, version);
         if (!rename.isImportedBy(imports, name, inVersion)) {
             return text;
         }
@@ -179,7 +181,7 @@ public final class RenamesList implements Iterable<RenameRecord> {
                     + rename.since() + ") and " + own + ", a class of its own package. A rename can't tell them apart:"
                     + " write the first with its full name here, without an import.");
         }
-        return found.replaceAll(shortName.quotedName());
+        return found.replaceAll(Matcher.quoteReplacement(rename.shortName(name, imports)));
     }
 
     public String signature(String version) {

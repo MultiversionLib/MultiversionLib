@@ -82,16 +82,33 @@ public record RenameRecord(Type type, String since, String oldName, String newNa
                 new Replacement(fullPattern(dotted(oldName)), fullPattern(dotted(newName)), dotted(name)),
                 new Replacement(fullPattern(slashed(oldName)), fullPattern(slashed(newName)), slashed(name)));
     }
-    public @Nullable Replacement shortName(String name) {
-        if (type == Type.TEXT || bareName(oldName).equals(bareName(newName))) {
-            return null;
-        }
-        return new Replacement(barePattern(bareName(oldName)), barePattern(bareName(newName)), bareName(name));
+    public boolean hasShortName() {
+        return type == Type.CLASS && !bareName(oldName).equals(bareName(newName));
+    }
+
+
+    public String shortPattern(boolean old, String name, SourceImports written, UnaryOperator<String> inVersion) {
+        String each = old ? oldName : newName;
+        String simple = simpleName(each);
+        boolean byOwnName = !simple.equals(bareName(each)) && !written.declared().contains(simple)
+                && written.classes().stream().anyMatch(imported -> simpleName(imported).equals(simple)
+                        && inVersion.apply(imported).equals(dotted(name)));
+        return byOwnName
+                ? "(?<![\\w./])(?:" + Pattern.quote(bareName(each)) + "|" + Pattern.quote(simple) + ")\\b"
+                : barePattern(bareName(each));
+    }
+
+
+    public String shortName(String name, SourceImports imports) {
+        String simple = simpleName(name);
+        boolean byOwnName = imports.classes().contains(dotted(name)) && !imports.declared().contains(simple)
+                && !imports.classes().contains(outer(name)) && !imports.packages().contains(packageOf(name));
+        return byOwnName ? simple : bareName(name);
     }
 
     public String lastWord(boolean old) {
         String name = old ? oldName : newName;
-        return type == Type.TEXT ? name : name.substring(Math.max(name.lastIndexOf('.'), name.lastIndexOf('$')) + 1);
+        return type == Type.TEXT ? name : simpleName(name);
     }
 
     public boolean isImportedBy(SourceImports imports, String name, UnaryOperator<String> inVersion) {
@@ -148,5 +165,8 @@ public record RenameRecord(Type type, String since, String oldName, String newNa
     }
     private static String bareName(String name) {
         return dotted(name.substring(name.lastIndexOf('.') + 1));
+    }
+    private static String simpleName(String name) {
+        return name.substring(Math.max(name.lastIndexOf('.'), name.lastIndexOf('$')) + 1);
     }
 }

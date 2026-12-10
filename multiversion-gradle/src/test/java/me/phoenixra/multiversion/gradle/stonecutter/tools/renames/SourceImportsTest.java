@@ -57,6 +57,21 @@ class SourceImportsTest {
         assertEquals(Set.of("a.b.One", "c.Two"), SourceImports.of("import a.b.One\r\nimport c.Two\r\n").classes());
     }
 
+    @Test
+    void readsTheTypesASourceDeclares() {
+        SourceImports imports = SourceImports.of("""
+                class Source {
+                    enum Mode { ON }
+                    record Pair(int first) { }
+                    @interface Marker { }
+                    Class<?> type = Source.class;
+                }
+                interface Shape { }
+                """);
+
+        assertEquals(Set.of("Source", "Mode", "Pair", "Marker", "Shape"), imports.declared());
+    }
+
     // some editors start a file with a byte order mark
     @Test
     void aByteOrderMarkDoesNotHideThePackage() {
