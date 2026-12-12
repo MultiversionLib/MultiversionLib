@@ -24,8 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RangeFilesBlockTest {
     private static final String IN_JAVA = "src/main/java/p/C.java";
-    private static final String PARKED_OLD = "src/main/multiversion/1.20.1/p/C.java";
-    private static final String PARKED_NEW = "src/main/multiversion/1.21.5/p/C.java";
+    private static final String OLD = "src/main/multiversion/1.20.1/p/C.java";
     private static final String CLASSES = "build/classes/java/main/p/";
     private static final String BLOCK = """
             multiversion {
@@ -33,32 +32,34 @@ class RangeFilesBlockTest {
                 commonTools.rangeFiles { }
             }
             """;
-    // the parked copy as a switch to 1.20.1 leaves it
-    private static final String OLD_IN_THE_FORM_OF_1_20_1 = """
-            // #!MC-VERSION:: 1.20.1-1.21.1
+    private static final String HANDS = "src/main/multiversion/1.20.1/p/Hands.java";
+    // PlayerRenderer is AvatarRenderer from 1.21.9 on
+    private static final String HANDS_IN_ITS_NAMES = """
+            //? if >=1.20.1 <=1.21.1 {
             package p;
 
-            public class C {
-                //? if >=1.21 {
-                /*public static final String NAME = "1.21.1";
-                *///?} else {
-                public static final String NAME = "1.20.1";
-                //?}
-            }
+            import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 
-            class CompiledOld {
+            class Hands {
+                PlayerRenderer renderer;
+            }
+            //?}
+            """;
+    private static final String RENAMES = """
+            multiversion {
+                stonecutterTools.renames { }
             }
             """;
     @RegisterExtension
     final TestBuild build = new TestBuild();
 
-    // p.C has a copy from 1.21.5 on, in java while 26.3 is active, and a parked one for 1.20.1-1.21.1.
-    // The second class in each tells which was compiled.
+    // p.C has a copy from 1.21.5 on in java, and one for 1.20.1-1.21.1 in multiversion, both written as code. The
+    // second class in each tells which was compiled
     @BeforeEach
     void writeCopies() throws IOException {
         build.write("src/main/java/p/A.java", "package p;\n\npublic class A {\n}\n");
         build.write(IN_JAVA, """
-                // #!MC-VERSION:: 1.21.5+
+                //? if >=1.21.5 {
                 package p;
 
                 public class C {
@@ -71,83 +72,45 @@ class RangeFilesBlockTest {
 
                 class CompiledNew {
                 }
+                //?}
                 """);
-        build.write(PARKED_OLD, """
-                // #!MC-VERSION:: 1.20.1-1.21.1
+        build.write(OLD, """
+                //? if >=1.20.1 <=1.21.1 {
                 package p;
 
                 public class C {
-                    //? if >=1.21 {
-                    public static final String NAME = "1.21.1";
-                    //?} else {
-                    /*public static final String NAME = "1.20.1";
-                    *///?}
+                    public static final String NAME = "old";
                 }
 
                 class CompiledOld {
                 }
+                //?}
                 """);
     }
 
     @Test
-    void theActiveVersionCompilesItsCopyInJavaAndNoParkedOne() throws IOException {
-        build.write("src/main/multiversion/1.20.1/p/OnlyOld.java", """
-                // #!MC-VERSION:: 1.20.1-1.21.1
-                package p;
-
-                class OnlyOld {
-                    ATypeThatOnlyOldVersionsHave field;
-                }
-                """);
+    void aVersionCompilesTheCopiesOfItsRange() throws IOException {
         build.javaProject(BLOCK.formatted("26.3"), "compileJava").build();
         assertTrue(build.exists(CLASSES + "CompiledNew.class"));
         assertFalse(build.exists(CLASSES + "CompiledOld.class"));
-        assertFalse(build.exists(CLASSES + "OnlyOld.class"));
-    }
 
-    @Test
-    void aCopyOutOfPlaceStopsAndNamesTheTaskThatMovesIt() throws IOException {
-        String output = build.javaProject(BLOCK.formatted("1.20.6"), "compileJava").buildAndFail().getOutput();
-        assertTrue(output.contains("java/p/C.java belongs in multiversion/1.21.5 while Minecraft 1.20.6 is active."),
-                output);
-        assertTrue(output.contains("multiversion/1.20.1/p/C.java belongs in java while Minecraft 1.20.6 is active."),
-                output);
-        assertTrue(output.contains("Run gradlew :arrangeRangeFiles to move them."), output);
-    }
-
-    @Test
-    void arrangeMovesTheVersionsCopiesIntoJavaAndParksTheOthers() throws IOException {
-        build.javaProject(BLOCK.formatted("1.20.6"), "arrangeRangeFiles").build();
-        assertTrue(build.read(IN_JAVA).startsWith("// #!MC-VERSION:: 1.20.1-1.21.1"));
-        assertTrue(build.read(PARKED_NEW).startsWith("// #!MC-VERSION:: 1.21.5+"));
-        assertFalse(build.exists("src/main/multiversion/1.20.1"));
-        build.runner("compileJava").build();
+        build.javaProject(BLOCK.formatted("1.20.6"), "compileJava").build();
         assertTrue(build.exists(CLASSES + "CompiledOld.class"));
         assertFalse(build.exists(CLASSES + "CompiledNew.class"));
     }
 
-    // the tasks are named in the other order, and a task that reads src/main without the range files runs too
     @Test
-    void theMoveComesBeforeTheCompileOfTheSameRun() throws IOException {
-        build.write("src/main/resources/notes.txt", "a resource");
-        build.javaProject(BLOCK.formatted("1.20.6"), "build", "arrangeRangeFiles").build();
-        assertTrue(build.exists(CLASSES + "CompiledOld.class"));
-        assertFalse(build.exists(CLASSES + "CompiledNew.class"));
-        assertTrue(build.exists("build/resources/main/notes.txt"));
-    }
-
-    @Test
-    void theMoveComesBeforeTheSourcesJarOfTheSameRun() throws IOException {
-        build.javaProject(BLOCK.formatted("1.20.6") + "java.withSourcesJar()\n", "sourcesJar", "arrangeRangeFiles")
-                .build();
-        assertTrue(sourcesIn("build/libs").get("p/C.java").startsWith("// #!MC-VERSION:: 1.20.1-1.21.1"));
-    }
-
-    @Test
-    void withoutTheBlockAParkedCopyIsNotCompiled() throws IOException {
+    void withoutTheBlockAFolderOfMultiversionIsNotCompiled() throws IOException {
         build.javaProject("multiversion.minecraftVersion = \"1.20.6\"\n", "compileJava").build();
         assertTrue(build.exists(CLASSES + "CompiledNew.class"));
         assertFalse(build.exists(CLASSES + "CompiledOld.class"));
+    }
+
+    @Test
+    void theSourcesJarHasTheCopyOfItsVersion() throws IOException {
+        build.javaProject(BLOCK.formatted("1.20.6") + "java.withSourcesJar()\n", "sourcesJar").build();
+        assertEquals(List.of("p/A.java", "p/C.java"), sourcesIn("build/libs").keySet().stream().toList());
+        assertTrue(sourcesIn("build/libs").get("p/C.java").startsWith("//? if >=1.20.1 <=1.21.1 {"));
     }
 
     @Test
@@ -159,7 +122,7 @@ class RangeFilesBlockTest {
 
     @Test
     void twoCopiesForOneVersionStop() throws IOException {
-        build.write("src/main/multiversion/1.20.6/p/C.java", "// #!MC-VERSION:: 1.20.6-26.3\npackage p;\n");
+        build.write("src/main/multiversion/1.20.6/p/C.java", "//? if >=1.20.6 <=26.3 {\npackage p;\n//?}\n");
         String output = build.javaProject(BLOCK.formatted("26.3"), "compileJava").buildAndFail().getOutput();
         assertTrue(output.contains("Minecraft 26.3 would compile two copies: multiversion/1.20.6/p/C.java"
                 + " (1.20.6-26.3) and java/p/C.java (1.21.5+)."), output);
@@ -177,17 +140,17 @@ class RangeFilesBlockTest {
                 ["26.3"]
                 loaders = ["fabric"]
                 """);
-        build.write("src/main/multiversion/1.21.9/p/D.java", "// #!MC-VERSION:: 1.21.9\npackage p;\n");
+        build.write("src/main/multiversion/1.21.9/p/D.java", "//? if =1.21.9 {\npackage p;\n//?}\n");
         String output = build.javaProject(BLOCK.formatted("26.3"), "compileJava").buildAndFail().getOutput();
         assertTrue(output.contains("multiversion/1.21.9/p/D.java (1.21.9): the build has no Minecraft 1.21.9."
                 + " Its versions are 1.20.1, 1.21.1, 1.21.5, 26.3."), output);
     }
 
     @Test
-    void aParkedFileWithoutItsRangeStops() throws IOException {
+    void aFileOfMultiversionWithoutItsRangeStops() throws IOException {
         build.write("src/main/multiversion/1.20.1/p/D.java", "package p;\n\nclass D {\n}\n");
         String output = build.javaProject(BLOCK.formatted("26.3"), "compileJava").buildAndFail().getOutput();
-        assertTrue(output.contains("D.java: a parked file starts with its range"), output);
+        assertTrue(output.contains("D.java: a file of multiversion is a copy, and starts with its range"), output);
     }
 
     @Test
@@ -199,6 +162,7 @@ class RangeFilesBlockTest {
 
     @Test
     void underStonecutterEveryVersionCompilesItsCopy() throws IOException {
+        stonecutterBuild().withArguments("Refresh active project").build();
         stonecutterBuild().withArguments("compileJava").build();
         assertCompiled("1.20.1", "Old", "New");
         assertCompiled("1.21.5", "New", "Old");
@@ -206,28 +170,75 @@ class RangeFilesBlockTest {
     }
 
     @Test
-    void anOlderStonecutterStops() throws IOException {
-        String output = stonecutterBuild("0.9.8", "").withArguments("help").buildAndFail().getOutput();
-        assertTrue(output.contains("rangeFiles { } needs Stonecutter 0.10 or newer, found: 0.9.8"), output);
+    void aCopyForOneVersionIsWrittenWithAnEqualsSign() throws IOException {
+        String single = "src/main/multiversion/1.21.5/p/E.java";
+        build.write(single, "//? if =1.21.5 {\npackage p;\n\nclass CompiledSingle {\n}\n//?}\n");
+        stonecutterBuild().withArguments("Refresh active project").build();
+        assertTrue(build.read(single).endsWith("*///?}\n"), build.read(single));
+        stonecutterBuild().withArguments("compileJava").build();
+        assertTrue(build.exists("versions/1.21.5/" + CLASSES + "CompiledSingle.class"));
+        assertFalse(build.exists("versions/1.20.1/" + CLASSES + "CompiledSingle.class"));
+        assertFalse(build.exists("versions/26.3/" + CLASSES + "CompiledSingle.class"));
     }
 
     @Test
-    void aParkedCopyIsInTheSourcesJarUnderThePathOfItsClass() throws IOException {
+    void aRefreshCommentsOutTheCopiesOutsideTheActiveVersion() throws IOException {
+        String inJava = build.read(IN_JAVA);
+        stonecutterBuild().withArguments("Refresh active project").build();
+        String old = build.read(OLD);
+        assertTrue(old.startsWith("//? if >=1.20.1 <=1.21.1 {\n/*package p;"), old);
+        assertTrue(old.endsWith("*///?}\n"), old);
+        assertEquals(inJava, build.read(IN_JAVA));
+    }
+
+    @Test
+    void aCopyInTheWrongFormStopsTheActiveVersionsCompile() throws IOException {
+        String output = stonecutterBuild().withArguments(":26.3:compileJava").buildAndFail().getOutput();
+        assertTrue(output.contains("multiversion/1.20.1/p/C.java (1.20.1-1.21.1) is outside Minecraft 26.3 but not"
+                + " commented out."), output);
+        assertTrue(output.contains("Run gradlew \"Refresh active project\" to give them the form of Minecraft 26.3."),
+                output);
+        // another version compiles what Stonecutter generated for it
+        stonecutterBuild().withArguments(":1.20.1:compileJava").build();
+        assertCompiled("1.20.1", "Old", "New");
+    }
+
+    @Test
+    void aSwitchMovesNoFileAndComesBackByteForByte() throws IOException {
+        stonecutterBuild().withArguments("Refresh active project").build();
+        String inJava = build.read(IN_JAVA);
+        String old = build.read(OLD);
+
+        stonecutterBuild().withArguments("Set active project to 1.20.1").build();
+        assertTrue(build.read(IN_JAVA).endsWith("*///?}\n"), build.read(IN_JAVA));
+        assertTrue(build.read(OLD).startsWith("//? if >=1.20.1 <=1.21.1 {\npackage p;"), build.read(OLD));
+        assertFalse(build.exists("src/main/multiversion/1.21.5"));
+        stonecutterBuild().withArguments("compileJava").build();
+        assertCompiled("1.20.1", "Old", "New");
+
+        stonecutterBuild().withArguments("Reset active project").build();
+        assertEquals(inJava, build.read(IN_JAVA));
+        assertEquals(old, build.read(OLD));
+    }
+
+    @Test
+    void eachVersionsSourcesJarHasItsCopy() throws IOException {
+        stonecutterBuild().withArguments("Refresh active project").build();
         stonecutterBuild("0.10", "java.withSourcesJar()\n").withArguments("sourcesJar").build();
         assertEquals(List.of("p/A.java", "p/C.java"), sourcesOf("1.20.1").keySet().stream().toList());
-        assertTrue(sourcesOf("1.20.1").get("p/C.java").startsWith("// #!MC-VERSION:: 1.20.1-1.21.1"));
+        assertTrue(sourcesOf("1.20.1").get("p/C.java").startsWith("//? if >=1.20.1 <=1.21.1 {\npackage p;"));
         assertEquals(List.of("p/A.java", "p/C.java"), sourcesOf("26.3").keySet().stream().toList());
-        assertTrue(sourcesOf("26.3").get("p/C.java").startsWith("// #!MC-VERSION:: 1.21.5+"));
+        assertTrue(sourcesOf("26.3").get("p/C.java").startsWith("//? if >=1.21.5 {\npackage p;"));
     }
 
     @Test
-    void aParkingFolderThatAppearsWhileTheBuildRunsStops() throws IOException {
+    void aFolderThatAppearsWhileTheBuildRunsStops() throws IOException {
         String output = stonecutterBuild("0.10", """
                 tasks.register("newCopy") {
                     def copy = rootProject.file("src/main/multiversion/1.21.5/p/D.java")
                     doLast {
                         copy.parentFile.mkdirs()
-                        copy.text = "// #!MC-VERSION:: 1.21.5"
+                        copy.text = "//? if =1.21.5 {\\npackage p;\\n//?}\\n"
                     }
                 }
                 tasks.named("checkRangeFiles") { mustRunAfter "newCopy" }
@@ -237,82 +248,44 @@ class RangeFilesBlockTest {
     }
 
     @Test
-    void aSwitchMovesTheCopiesAndRewritesThemAll() throws IOException {
-        stonecutterBuild().withArguments("Set active project to 1.20.1").build();
-        String inJava = build.read(IN_JAVA);
-        assertTrue(inJava.startsWith("// #!MC-VERSION:: 1.20.1-1.21.1"), inJava);
-        assertTrue(inJava.contains("/*public static final String NAME = \"1.21.1\";"), inJava);
-        String parked = build.read(PARKED_NEW);
-        assertTrue(parked.contains("/*public static final String NAME = \"26.3\";"), parked);
-        assertFalse(build.exists(PARKED_OLD));
-        stonecutterBuild().withArguments("compileJava").build();
-        assertCompiled("1.20.1", "Old", "New");
-        assertCompiled("26.3", "New", "Old");
+    void anOlderStonecutterStops() throws IOException {
+        String output = stonecutterBuild("0.9.8", "").withArguments("help").buildAndFail().getOutput();
+        assertTrue(output.contains("rangeFiles { } needs Stonecutter 0.10 or newer, found: 0.9.8"), output);
     }
 
+    // renamed while it is code, a copy is left alone as a comment: it keeps the names of where it was last active
     @Test
-    void aSwitchAndBackPutsEveryCopyBack() throws IOException {
-        stonecutterBuild().withArguments("Refresh active project").build();
-        String inJava = build.read(IN_JAVA);
-        String parked = build.read(PARKED_OLD);
-        stonecutterBuild().withArguments("Set active project to 1.20.1").build();
-        assertTrue(build.exists(PARKED_NEW));
-        stonecutterBuild().withArguments("Reset active project").build();
-        assertEquals(inJava, build.read(IN_JAVA));
-        assertEquals(parked, build.read(PARKED_OLD));
-        assertFalse(build.exists("src/main/multiversion/1.21.5"));
+    void aCommentedCopyKeepsTheNamesOfTheVersionItWasLastActiveIn() throws IOException {
+        build.write(HANDS, HANDS_IN_ITS_NAMES.replace("PlayerRenderer", "AvatarRenderer"));
+        stonecutterBuild("0.10", "", RENAMES).withArguments("Refresh active project").build();
+        assertTrue(build.read(HANDS).contains("    AvatarRenderer renderer;"), build.read(HANDS));
+
+        stonecutterBuild("0.10", "", RENAMES).withArguments("Set active project to 1.20.1").build();
+        assertEquals(HANDS_IN_ITS_NAMES, build.read(HANDS));
+        stonecutterBuild("0.10", "", RENAMES).withArguments("Reset active project").build();
+        String commented = build.read(HANDS);
+        assertTrue(commented.endsWith("*///?}\n"), commented);
+        assertTrue(commented.contains("    PlayerRenderer renderer;"), commented);
     }
 
-    // p.B's old copy leaves the parking folder that p.C's old copy stays in. A developer's Gradle keeps what it knows
-    // of a folder between builds, and a test build does with --watch-fs: the build after the move must not look for
-    // p.B where it was
+    // the check before a switch reads code: a copy in its own names that a refresh is yet to comment out has to pass
+    // it by. Once a comment, it comes back from a switch byte for byte
     @Test
-    void theNextBuildFindsTheCopiesWhereTheMoveLeftThem() throws IOException {
-        String oldB = "src/main/multiversion/1.20.1/p/B.java";
-        build.write("src/main/java/p/B.java", "// #!MC-VERSION:: 26.3+\npackage p;\n\nclass B {\n}\n");
-        build.write(oldB, "// #!MC-VERSION:: 1.20.1-1.21.5\npackage p;\n\nclass B {\n}\n");
-        stonecutterBuild().withArguments("--watch-fs", "Set active project to 1.21.5").build();
-        assertTrue(build.read("src/main/java/p/B.java").startsWith("// #!MC-VERSION:: 1.20.1-1.21.5"));
-        assertFalse(build.exists(oldB));
-        assertTrue(build.exists(PARKED_OLD));
-        stonecutterBuild().withArguments("--watch-fs", "Reset active project").build();
-        assertTrue(build.read("src/main/java/p/B.java").startsWith("// #!MC-VERSION:: 26.3+"));
-        assertTrue(build.read(oldB).startsWith("// #!MC-VERSION:: 1.20.1-1.21.5"));
-        stonecutterBuild().withArguments("--watch-fs", "compileJava").build();
-        assertCompiled("1.20.1", "Old", "New");
-    }
+    void aCopyInItsOwnNamesComesBackFromASwitch() throws IOException {
+        build.write(HANDS, HANDS_IN_ITS_NAMES);
+        String output = stonecutterBuild("0.10", "", RENAMES).withArguments("Refresh active project").buildAndFail()
+                .getOutput();
+        assertTrue(output.contains("would become: import net.minecraft.client.renderer.entity.player.AvatarRenderer;"),
+                output);
+        stonecutterBuild("0.10", "", RENAMES).withArguments("Refresh active project", "-x", "checkRenamesComeBack")
+                .build();
+        String commented = build.read(HANDS);
+        assertTrue(commented.contains("    PlayerRenderer renderer;"), commented);
 
-    @Test
-    void theActiveVersionKeepsTheParkedFoldersOutOfItsSourceDirectories() throws IOException {
-        String output = build.javaProject(BLOCK.formatted("26.3") + """
-                tasks.register("sourceDirectories") {
-                    def directories = sourceSets.main.java.srcDirs*.name
-                    doLast { println "java source directories: " + directories }
-                }
-                """, "sourceDirectories").build().getOutput();
-        assertTrue(output.contains("java source directories: [java]"), output);
-    }
-
-    @Test
-    void aRefreshRewritesTheParkedCopiesToo() throws IOException {
-        String formOfTheActiveVersion = build.read(PARKED_OLD);
-        build.write(PARKED_OLD, OLD_IN_THE_FORM_OF_1_20_1);
-        stonecutterBuild().withArguments("Refresh active project").build();
-        assertEquals(formOfTheActiveVersion, build.read(PARKED_OLD));
-    }
-
-    @Test
-    void aCopyThatMovedIsStillRewritten() throws IOException {
-        String formOfTheActiveVersion = build.read(PARKED_OLD);
-        Files.delete(build.dir().resolve(PARKED_OLD));
-        build.write("src/main/multiversion/1.21.1/p/C.java", OLD_IN_THE_FORM_OF_1_20_1);
-        stonecutterBuild().withArguments("Refresh active project").build();
-        assertEquals(formOfTheActiveVersion, build.read(PARKED_OLD));
-        // the same text once more, where the copy is now: it isn't the file Gradle saw in the other folder
-        build.write(PARKED_OLD, OLD_IN_THE_FORM_OF_1_20_1);
-        stonecutterBuild().withArguments("Refresh active project").build();
-        assertEquals(formOfTheActiveVersion, build.read(PARKED_OLD));
-        assertFalse(build.exists("src/main/multiversion/1.21.1"));
+        stonecutterBuild("0.10", "", RENAMES).withArguments("Set active project to 1.20.1").build();
+        assertEquals(HANDS_IN_ITS_NAMES, build.read(HANDS));
+        stonecutterBuild("0.10", "", RENAMES).withArguments("Reset active project").build();
+        assertEquals(commented, build.read(HANDS));
     }
 
     private void assertCompiled(String version, String compiled, String left) {
@@ -347,11 +320,16 @@ class RangeFilesBlockTest {
     // Stonecutter's tree with the root as its only branch: every version project applies the plugin and the block,
     // and what follows in {@code more}
     private GradleRunner stonecutterBuild(String stonecutter, String more) throws IOException {
+        return stonecutterBuild(stonecutter, more, "");
+    }
+
+    // and {@code controller} in stonecutter.gradle
+    private GradleRunner stonecutterBuild(String stonecutter, String more, String controller) throws IOException {
         String active = build.exists("stonecutter.gradle") ? activeVersion() : "26.3";
         GradleRunner runner = build.stonecutterBuild(stonecutter, """
                 versions("1.20.1", "1.21.5", "26.3")
                 vcsVersion = "26.3"
-                """, active, "");
+                """, active, controller);
         build.write("build.gradle", """
                 plugins {
                     id "java"
