@@ -1,59 +1,55 @@
 package me.phoenixra.multiversion.gradle.common.tools;
 
-import me.phoenixra.multiversion.gradle.common.framework.version.McVersionInfo;
 import me.phoenixra.multiversion.gradle.common.framework.ResourcesTool;
-import org.gradle.api.GradleException;
+import me.phoenixra.multiversion.gradle.common.tools.datafolders.DataFoldersList;
 import org.gradle.api.Project;
+import org.gradle.api.provider.Property;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.AbstractCopyTask;
+import org.jetbrains.annotations.NotNull;
 
 import javax.inject.Inject;
-import java.util.List;
 
 /**
- * The data folders renames
+ * The data folders each version reads. The sources use the newest names, and older versions get their own:
+ * Minecraft's renames from multiversion/minecraft-data-folders.json, and the build's own from folder(...)
  */
 public abstract class DataFoldersTool extends ResourcesTool {
-    public static final String SINCE = "1.21";
-
-    public static final List<String> RENAMED = List.of("advancement", "function", "item_modifier", "loot_table",
-            "predicate", "recipe", "structure", "tags/block", "tags/entity_type", "tags/fluid", "tags/function",
-            "tags/game_event", "tags/item");
+    private final DataFoldersList own = new DataFoldersList();
+    private final Provider<DataFoldersList> folders;
 
     @Inject
     public DataFoldersTool(Project project) {
         super(project);
+        getIncludeBuiltIn().convention(true);
+        Property<DataFoldersList> folders = project.getObjects().property(DataFoldersList.class);
+        folders.set(project.provider(this::toList));
+        // made once, when a copy task first reads it: the scripts have declared every folder by then
+        folders.finalizeValueOnRead();
+        this.folders = folders;
+    }
+
+    public abstract Property<@NotNull Boolean> getIncludeBuiltIn();
+
+    /**
+     * A folder Minecraft renamed in version since, as its path inside {@code data/<namespace>/}, such as tags/item
+     */
+    public void folder(String since, String oldPath, String newPath) {
+        own.folder(since, oldPath, newPath);
+    }
+
+    public DataFoldersList toList() {
+        DataFoldersList list = getIncludeBuiltIn().get() ? DataFoldersList.builtInList() : new DataFoldersList();
+        list.addAll(own);
+        return list;
     }
 
     @Override
     protected void configureCopy(AbstractCopyTask copy, Provider<String> minecraftVersion) {
-        copy.getInputs().property("multiversion.dataFolders", minecraftVersion.map(DataFoldersTool::signature));
-        copy.filesMatching("data/*/**", file -> file.setPath(pathIn(file.getPath(), minecraftVersion.get())));
-    }
-
-    public static String pathIn(String path, String version) {
-        String[] parts = path.split("/", 3);
-        if (parts.length < 3) {
-            return path;
-        }
-        for (String folder : RENAMED) {
-            if (parts[2].startsWith(folder + "s/")) {
-                throw new GradleException(path + ": name the folder " + folder + ", as Minecraft " + SINCE
-                        + " does. The plugin renames it for older versions.");
-            }
-        }
-        if (McVersionInfo.compare(version, SINCE) >= 0) {
-            return path;
-        }
-        for (String folder : RENAMED) {
-            if (parts[2].startsWith(folder + "/")) {
-                return parts[0] + "/" + parts[1] + "/" + folder + "s" + parts[2].substring(folder.length());
-            }
-        }
-        return path;
-    }
-
-    private static String signature(String version) {
-        return McVersionInfo.compare(version, SINCE) < 0 ? "with an s: " + String.join(", ", RENAMED) : "as written";
+        Provider<DataFoldersList> folders = this.folders;
+        copy.getInputs().property("multiversion.dataFolders",
+                minecraftVersion.zip(folders, (version, list) -> list.signature(version)));
+        copy.filesMatching("data/*/**",
+                file -> file.setPath(folders.get().pathIn(file.getPath(), minecraftVersion.get())));
     }
 }

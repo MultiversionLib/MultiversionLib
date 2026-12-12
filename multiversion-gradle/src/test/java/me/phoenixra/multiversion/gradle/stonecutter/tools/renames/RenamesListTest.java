@@ -500,6 +500,22 @@ class RenamesListTest {
                 CLASS c.Topology > a.Mode""", renames.signature("1.21.1"));
     }
 
+    // 26.3 moved RenderPipeline to renderpearl, 26.4 moved it back
+    @Test
+    void aClassThatMovedBackHasItsNameOfEachVersion() {
+        RenamesList renames = new RenamesList();
+        renames.clazz("26.3", "a.Pipeline", "b.Pipeline");
+        renames.clazz("26.4", "b.Pipeline", "a.Pipeline");
+
+        for (String written : List.of("a.Pipeline a/Pipeline$Builder", "b.Pipeline b/Pipeline$Builder")) {
+            assertEquals("a.Pipeline a/Pipeline$Builder", renames.apply(written, "26.2"), written);
+            assertEquals("b.Pipeline b/Pipeline$Builder", renames.apply(written, "26.3"), written);
+            assertEquals("a.Pipeline a/Pipeline$Builder", renames.apply(written, "26.4"), written);
+        }
+        assertEquals("import b.Pipeline;\nPipeline pipeline;\n", renames.apply("import a.Pipeline;\nPipeline pipeline;\n", "26.3"));
+        assertEquals("import a.Pipeline;\nPipeline pipeline;\n", renames.apply("import b.Pipeline;\nPipeline pipeline;\n", "26.4"));
+    }
+
     // the rename this version of the plugin was made for: 1.21.2 also has a record named Input
     @Test
     void theBuiltInListRenamesTheClientsInputAndLeavesTheRecord() {

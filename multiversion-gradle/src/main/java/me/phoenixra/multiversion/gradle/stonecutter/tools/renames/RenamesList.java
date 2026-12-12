@@ -1,12 +1,9 @@
 package me.phoenixra.multiversion.gradle.stonecutter.tools.renames;
 
-import groovy.json.JsonSlurper;
+import me.phoenixra.multiversion.gradle.common.framework.BuiltInLists;
 import org.gradle.api.logging.Logger;
 import org.gradle.api.logging.Logging;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
@@ -194,7 +191,7 @@ public final class RenamesList implements Iterable<RenameRecord> {
 
     public static RenamesList builtInList() {
         RenamesList renames = new RenamesList();
-        for (Map<String, String> rename : readJson()) {
+        for (Map<String, String> rename : BuiltInLists.read("minecraft-renames.json")) {
             String since = rename.get("since");
             String oldName = rename.get("old");
             String newName = rename.get("new");
@@ -205,14 +202,5 @@ public final class RenamesList implements Iterable<RenameRecord> {
             }
         }
         return renames;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<Map<String, String>> readJson() {
-        try (InputStream json = RenamesList.class.getResourceAsStream("/multiversion/minecraft-renames.json")) {
-            return (List<Map<String, String>>) new JsonSlurper().parse(json, "UTF-8");
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

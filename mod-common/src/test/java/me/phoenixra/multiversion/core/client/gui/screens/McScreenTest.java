@@ -54,7 +54,11 @@ class McScreenTest {
     @Test
     void keyEvents() {
         TestScreen screen = TestScreen.create();
-        //? if >=26.3 {
+        //? if >=26.4 {
+        /*screen.keyPressed(new KeyEvent(41, 27, 3, false));
+        screen.keyReleased(new KeyEvent(41, 27, 3, false));
+        assertEquals(List.of("pressed 41 27 3", "keyReleased 41 27 3"), screen.calls);
+        *///?} elif >=26.3 {
         screen.keyPressed(new KeyEvent(41, 27, 3));
         screen.keyReleased(new KeyEvent(41, 27, 3));
         assertEquals(List.of("pressed 41 27 3", "keyReleased 41 27 3"), screen.calls);
@@ -103,7 +107,11 @@ class McScreenTest {
     void backgroundOnceBeforeContents() {
         TestScreen screen = TestScreen.create();
         // What the game calls each frame
-        //? if >=26.1 {
+        //? if >=26.4 {
+        /*GuiGraphicsExtractor graphics = allocate(TestExtractor.class);
+        screen.extractBackground(graphics);
+        screen.extractRenderState(graphics);
+        *///?} elif >=26.1 {
         screen.extractBackground(null, 0, 0, 0);
         screen.extractRenderState(null, 0, 0, 0);
         //?} elif >=1.21.6 {
@@ -125,17 +133,9 @@ class McScreenTest {
 
         // Screen's constructor needs a running client from 1.21.11, so the tests make the screen without one
         static TestScreen create() {
-            try {
-                Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-                Field field = unsafeClass.getDeclaredField("theUnsafe");
-                field.setAccessible(true);
-                TestScreen screen = (TestScreen) unsafeClass.getMethod("allocateInstance", Class.class)
-                        .invoke(field.get(null), TestScreen.class);
-                screen.calls = new ArrayList<>();
-                return screen;
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError(e);
-            }
+            TestScreen screen = allocate(TestScreen.class);
+            screen.calls = new ArrayList<>();
+            return screen;
         }
 
         @Override
@@ -144,7 +144,7 @@ class McScreenTest {
         }
 
         @Override
-        protected void mcRender(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        protected void mcRenderContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             calls.add("contents");
             //? if >=1.20.2 && <1.21.6 {
             /*// As vanilla's render() does there
@@ -202,5 +202,31 @@ class McScreenTest {
             return 4;
         }
         *///?}
+    }
+
+    //? if >=26.4 {
+    /*// The extractor's constructor and partialTicks() need a running client; allocate() skips the constructor
+    static class TestExtractor extends GuiGraphicsExtractor {
+        TestExtractor() {
+            super(null, null, 0, 0);
+        }
+
+        @Override
+        public float partialTicks() {
+            return 0;
+        }
+    }
+    *///?}
+
+    // An instance whose constructors never ran
+    static <T> T allocate(Class<T> type) {
+        try {
+            Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
+            Field field = unsafeClass.getDeclaredField("theUnsafe");
+            field.setAccessible(true);
+            return type.cast(unsafeClass.getMethod("allocateInstance", Class.class).invoke(field.get(null), type));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 }

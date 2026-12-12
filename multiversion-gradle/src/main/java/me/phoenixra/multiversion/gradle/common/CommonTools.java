@@ -29,7 +29,7 @@ public class CommonTools {
     }
 
     /**
-     * Gives the versions before 1.21 the old names of the data folders that were renamed in 1.21
+     * Gives each version the names of the data folders it reads: the sources use the newest names
      */
     public void dataFolders(Action<? super DataFoldersTool> action) {
         if (dataFolders == null) {

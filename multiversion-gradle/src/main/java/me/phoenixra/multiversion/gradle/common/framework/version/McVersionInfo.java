@@ -31,6 +31,7 @@ public record McVersionInfo(String version, int javaVersion, int resourcePackFor
         add("26.1.2", 25, 84, 101, false);
         add("26.2", 25, 88, 107, false);
         add("26.3", 25, 97, 121, false);
+        add("26.4", 25, 104, 129, false);
     }
 
     private static void add(String version, int javaVersion, int resourcePackFormat, int dataPackFormat,

@@ -1,39 +1,44 @@
 package me.phoenixra.multiversion.gradle.common.tools;
 
-import org.gradle.api.GradleException;
+import me.phoenixra.multiversion.gradle.MultiversionPlugin;
+import me.phoenixra.multiversion.gradle.common.tools.datafolders.DataFolderRecord;
+import me.phoenixra.multiversion.gradle.common.tools.datafolders.DataFoldersList;
+import org.gradle.api.Project;
+import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DataFoldersToolTest {
+    private final DataFoldersTool tool = toolOfANewProject();
 
-    @Test
-    void versionsBefore1_21GetThePluralNames() {
-        for (String folder : DataFoldersTool.RENAMED) {
-            String path = "data/test/" + folder + "/a/b.json";
-            assertEquals("data/test/" + folder + "s/a/b.json", DataFoldersTool.pathIn(path, "1.20.6"));
-            assertEquals(path, DataFoldersTool.pathIn(path, "1.21.1"));
-        }
+    private static DataFoldersTool toolOfANewProject() {
+        Project project = ProjectBuilder.builder().build();
+        project.getPluginManager().apply(MultiversionPlugin.class);
+        return project.getObjects().newInstance(DataFoldersTool.class);
     }
 
     @Test
-    void otherFoldersStayAsWritten() {
-        for (String path : List.of("data/test/worldgen/structure/a.json", "data/test/recipe_book/a.json",
-                "data/test/tags/worldgen/biome/a.json", "data/test/a.json", "data/a.json")) {
-            assertEquals(path, DataFoldersTool.pathIn(path, "1.20.1"));
-        }
+    void theBuildsOwnFoldersComeAfterMinecraftsAndContinueThem() {
+        tool.folder("27.1", "recipe", "crafting_recipe");
+        DataFoldersList folders = tool.toList();
+
+        String newest = "data/test/crafting_recipe/a.json";
+        assertEquals("data/test/recipes/a.json", folders.pathIn(newest, "1.20.1"));
+        assertEquals("data/test/recipe/a.json", folders.pathIn(newest, "26.4"));
+        assertEquals(newest, folders.pathIn(newest, "27.1"));
     }
 
     @Test
-    void anOldNameInTheSourcesStopsTheBuild() {
-        for (String version : List.of("1.20.1", "26.3")) {
-            GradleException e = assertThrows(GradleException.class,
-                    () -> DataFoldersTool.pathIn("data/test/tags/items/a.json", version));
-            assertTrue(e.getMessage().contains("name the folder tags/item,"), e.getMessage());
-        }
+    void withoutTheBuiltInOnlyTheBuildsOwnAreLeft() {
+        tool.getIncludeBuiltIn().set(false);
+        tool.folder("1.21", "things", "thing");
+
+        List<DataFolderRecord> folders = new ArrayList<>();
+        tool.toList().forEach(folders::add);
+        assertEquals(List.of(new DataFolderRecord("1.21", "things", "thing")), folders);
     }
 }

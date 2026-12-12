@@ -148,3 +148,16 @@ neoforge_version = "26.3.0.39-beta"
 neoforge_version_range = "[26.3.0.1-beta,)"
 # Dev runtime: Forge's early display needs lwjgl-tinyfd, which Minecraft 26.3 no longer ships
 lwjgl_version = "3.4.3"
+
+["26.4"]
+loaders = ["fabric", "forge", "neoforge"]
+fabric_loader_version = "0.20.1"
+fabric_loader_version_range = ">=0.20.0"
+minecraft_version_range_fabric = ">=26.4 <26.5"
+minecraft_version_range_forgelike = "[26.4]"
+forge_version = "67.0.0"
+forge_version_range = "[67,)"
+neoforge_version = "26.4.0.4-beta"
+neoforge_version_range = "[26.4.0.1-beta,)"
+# Dev runtime: Forge's early display needs lwjgl-tinyfd, which Minecraft 26.4 doesn't ship either
+lwjgl_version = "3.4.3"

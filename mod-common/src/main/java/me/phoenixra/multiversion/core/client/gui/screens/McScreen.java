@@ -44,8 +44,11 @@ public abstract class McScreen extends Screen {
 
     // ------- Hooks -------
 
+    // From 26.4 vanilla reads the mouse and the partial tick from graphics, so these defaults ignore the parameters
     protected void mcRenderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        //? if >=26.1 {
+        //? if >=26.4 {
+        /*super.extractBackground(graphics);
+        *///?} elif >=26.1 {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
         //?} elif >=1.20.2 {
         /*super.renderBackground(graphics, mouseX, mouseY, partialTick);
@@ -54,8 +57,10 @@ public abstract class McScreen extends Screen {
         *///?}
     }
 
-    protected void mcRender(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        //? if >=26.1 {
+    protected void mcRenderContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        //? if >=26.4 {
+        /*super.extractRenderState(graphics);
+        *///?} elif >=26.1 {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         //?} else {
         /*super.render(graphics, mouseX, mouseY, partialTick);
@@ -133,7 +138,17 @@ public abstract class McScreen extends Screen {
 
     // ------- Vanilla's methods, forwarded to the hooks -------
 
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*@Override
+    public final void extractBackground(GuiGraphicsExtractor graphics) {
+        mcRenderBackground(graphics, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
+    }
+
+    @Override
+    public final void extractRenderState(GuiGraphicsExtractor graphics) {
+        mcRenderContents(graphics, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
+    }
+    *///?} elif >=26.1 {
     @Override
     public final void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         mcRenderBackground(graphics, mouseX, mouseY, partialTick);
@@ -141,7 +156,7 @@ public abstract class McScreen extends Screen {
 
     @Override
     public final void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        mcRender(graphics, mouseX, mouseY, partialTick);
+        mcRenderContents(graphics, mouseX, mouseY, partialTick);
     }
     //?} elif >=1.21.6 {
     /*@Override
@@ -282,7 +297,11 @@ public abstract class McScreen extends Screen {
     }
 
     private static KeyEvent keyEvent(int key, int layoutKey, int modifiers) {
+        //? if >=26.4 {
+        /*return new KeyEvent(key, layoutKey, modifiers, false);
+        *///?} else {
         return new KeyEvent(key, layoutKey, modifiers);
+        //?}
     }
     //?} elif >=1.21.9 {
     /*// Before 26.3 the event carries the scancode instead, and shortcuts read the key itself

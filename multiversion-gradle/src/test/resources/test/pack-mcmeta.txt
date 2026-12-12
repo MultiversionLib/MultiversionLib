@@ -111,3 +111,13 @@
     "max_format": 121
   }
 }
+== 26.4
+{
+  "pack": {
+    "description": "Probe mod",
+    "pack_format": 104,
+    "supported_formats": [64, 129],
+    "min_format": 64,
+    "max_format": 129
+  }
+}

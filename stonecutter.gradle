@@ -1,6 +1,6 @@
 plugins {
     // Save loom to be applied in branches
-    id "dev.architectury.loom" version "1.17.493" apply false
+    id "dev.architectury.loom" version "1.17.495" apply false
     id "me.phoenixra.multiversion"
 }
 
