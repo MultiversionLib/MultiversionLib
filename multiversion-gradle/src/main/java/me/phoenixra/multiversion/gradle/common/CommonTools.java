@@ -5,6 +5,7 @@ import me.phoenixra.multiversion.gradle.common.framework.StonecutterInfo;
 import me.phoenixra.multiversion.gradle.common.framework.VersionRenames;
 import me.phoenixra.multiversion.gradle.common.tools.DataFoldersTool;
 import me.phoenixra.multiversion.gradle.common.tools.RangeFilesTool;
+import me.phoenixra.multiversion.gradle.common.tools.RecipeFormsTool;
 import org.gradle.api.Action;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
@@ -22,6 +23,7 @@ public class CommonTools {
     private final Project project;
     private DataFoldersTool dataFolders;
     private RangeFilesTool rangeFiles;
+    private RecipeFormsTool recipeForms;
 
     @Inject
     public CommonTools(Project project) {
@@ -36,6 +38,16 @@ public class CommonTools {
             dataFolders = ResourcesTool.create(project, DataFoldersTool.class);
         }
         action.execute(dataFolders);
+    }
+
+    /**
+     * Gives each version the forms of its crafting recipes and their unlocks: the sources use the newest forms
+     */
+    public void recipeForms(Action<? super RecipeFormsTool> action) {
+        if (recipeForms == null) {
+            recipeForms = ResourcesTool.create(project, RecipeFormsTool.class);
+        }
+        action.execute(recipeForms);
     }
 
     public void rangeFiles(Action<? super RangeFilesTool> action) {
