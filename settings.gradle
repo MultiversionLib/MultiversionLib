@@ -1,5 +1,4 @@
 pluginManagement {
-    includeBuild("multiversion-gradle")
     repositories {
         maven { name = "Fabric"; url = "https://maven.fabricmc.net/" }
         maven { name = "Architectury"; url = "https://maven.architectury.dev/" }
@@ -8,10 +7,15 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+buildscript {
+    dependencies {
+        classpath files("libs/multiversion-gradle-0.1.0.jar")
+    }
+}
 plugins {
     id "dev.kikugie.stonecutter" version "0.10"
-    id "me.phoenixra.multiversion.settings"
 }
+apply plugin: "me.phoenixra.multiversion.settings"
 
 rootProject.name = "MultiversionLib"
 
