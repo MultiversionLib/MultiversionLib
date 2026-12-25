@@ -1,10 +1,6 @@
 package me.phoenixra.multiversion.framework;
 
-import java.lang.annotation.Documented;
-import java.lang.annotation.ElementType;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.annotation.Target;
+import java.lang.annotation.*;
 
 /**
  * Adapter is a cross-version class extending or implementing targeted Minecraft class/interface
