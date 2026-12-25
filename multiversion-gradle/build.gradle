@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "me.phoenixra.multiversion"
-version = "0.3.0"
+version = "0.1.0"
 
 java {
     // A Java 25 compiler reads Stonecutter 0.10's classes; the plugin itself still runs on Java 17
